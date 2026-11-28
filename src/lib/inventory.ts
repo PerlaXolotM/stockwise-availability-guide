@@ -1,0 +1,97 @@
+export type Stage = "materia" | "componente" | "proceso" | "terminado";
+export type Status = "agotado" | "bajo" | "ok" | "sobrestock";
+
+export interface Product {
+  id: string;
+  sku: string;
+  name: string;
+  category: string;
+  branch: string;
+  stock: number;
+  min: number;
+  max: number;
+  cost: number;
+  price: number;
+  dailySales: number;
+  leadTimeDays: number;
+  online: boolean;
+  stage?: Stage;
+}
+
+export interface Movement {
+  id: string;
+  productId: string;
+  type: "entrada" | "salida";
+  qty: number;
+  date: string; // ISO
+  note: string;
+}
+
+export interface Profile {
+  company: string;
+  sector: string;
+  size: "pequeña" | "mediana" | "grande";
+  branches: number;
+  online: boolean;
+  manufactures: boolean;
+}
+
+export interface Modules {
+  general: true;
+  retail: boolean;
+  manufacturing: boolean;
+}
+
+/** Which inventory modules a company needs, based on the survey. */
+export function modulesFor(p: Profile): Modules {
+  return { general: true, retail: p.online || p.branches > 1, manufacturing: p.manufactures };
+}
+
+export function statusOf(p: Pick<Product, "stock" | "min" | "max">): Status {
+  if (p.stock <= 0) return "agotado";
+  if (p.stock <= p.min) return "bajo";
+  if (p.stock > p.max) return "sobrestock";
+  return "ok";
+}
+
+/** Stock level at which a purchase must be placed so it arrives before hitting the minimum. */
+export function reorderPoint(p: Pick<Product, "min" | "dailySales" | "leadTimeDays">): number {
+  return Math.ceil(p.min + p.dailySales * p.leadTimeDays);
+}
+
+/** Units to buy now to refill up to the maximum, or 0 when no purchase is needed yet. */
+export function suggestedPurchase(p: Product): number {
+  if (p.stock > reorderPoint(p)) return 0;
+  return Math.max(0, p.max - p.stock);
+}
+
+/** Days the current stock lasts at the current sales rate (Infinity when nothing sells). */
+export function coverageDays(p: Pick<Product, "stock" | "dailySales">): number {
+  if (p.dailySales <= 0) return Infinity;
+  return Math.floor(p.stock / p.dailySales);
+}
+
+/** Applies a movement to stock; a sale can never take stock below zero. */
+export function applyMovement(stock: number, type: Movement["type"], qty: number): number {
+  if (qty <= 0) throw new Error("La cantidad debe ser mayor a cero");
+  if (type === "entrada") return stock + qty;
+  if (qty > stock) throw new Error("No hay existencias suficientes");
+  return stock - qty;
+}
+
+export const statusLabel: Record<Status, string> = {
+  agotado: "Agotado",
+  bajo: "Stock bajo",
+  ok: "Óptimo",
+  sobrestock: "Sobrestock",
+};
+
+export const stageLabel: Record<Stage, string> = {
+  materia: "Materias primas",
+  componente: "Componentes",
+  proceso: "En proceso",
+  terminado: "Terminados",
+};
+
+export const money = (n: number) =>
+  n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });

@@ -27,6 +27,14 @@ export interface Movement {
   note: string;
 }
 
+export type MovementKind = "entrada" | "salida" | "venta";
+
+/** Sales are outgoing movements identified by their sale/order note. */
+export function movementKind(m: Pick<Movement, "type" | "note">): MovementKind {
+  if (m.type === "entrada") return "entrada";
+  return /venta|pedido/i.test(m.note) ? "venta" : "salida";
+}
+
 export interface Profile {
   company: string;
   sector: string;
@@ -82,7 +90,7 @@ export function applyMovement(stock: number, type: Movement["type"], qty: number
 export const statusLabel: Record<Status, string> = {
   agotado: "Agotado",
   bajo: "Stock bajo",
-  ok: "Óptimo",
+  ok: "Disponible",
   sobrestock: "Sobrestock",
 };
 

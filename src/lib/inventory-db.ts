@@ -63,3 +63,11 @@ export async function addProduct(p: Omit<Product, "id">) {
   });
   if (error) throw new Error(error.message);
 }
+
+/** Edits catalog details only; stock always changes through register_movement. */
+export async function updateProduct(id: string, p: Pick<Product, "sku" | "name" | "category" | "min" | "max" | "price">) {
+  const { error } = await supabase.from("products").update({
+    sku: p.sku, name: p.name, category: p.category, min: p.min, max: p.max, price: p.price,
+  }).eq("id", id);
+  if (error) throw new Error(error.message);
+}

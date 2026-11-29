@@ -47,7 +47,11 @@ export function buildDemo(profile: Profile): { products: Product[]; movements: M
       movements.push({
         id: `m${movements.length + 1}`, productId: p.id, type, qty: 1 + Math.floor(r() * (type === "entrada" ? 40 : 15)),
         date: new Date(now - d * 86400000 - Math.floor(r() * 36000000)).toISOString(),
-        note: type === "entrada" ? "Compra a proveedor" : profile.online && r() > 0.5 ? "Pedido en línea" : "Venta en mostrador",
+        note: type === "entrada" ? "Compra a proveedor" : (() => {
+          const reason = r();
+          if (profile.online && reason > 0.66) return "Pedido en línea";
+          return reason > 0.25 ? "Venta en mostrador" : "Salida por merma";
+        })(),
       });
     }
   }

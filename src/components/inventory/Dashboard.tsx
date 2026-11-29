@@ -1,173 +1,417 @@
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { AlertTriangle, Boxes, Globe, PackageCheck, PackagePlus, PackageMinus, RefreshCcw, LogOut, Plus, ShoppingCart, Store, TrendingUp, Factory } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowDownToLine,
+  ArrowLeftRight,
+  ArrowUpFromLine,
+  Boxes,
+  CircleDollarSign,
+  FileText,
+  Home,
+  LogOut,
+  Package,
+  PackageMinus,
+  PackagePlus,
+  Pencil,
+  Plus,
+  Search,
+  ShoppingCart,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+  useSidebar,
+} from "@/components/ui/sidebar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { coverageDays, modulesFor, money, stageLabel, statusLabel, statusOf, suggestedPurchase, type Product, type Profile, type Stage, type Status } from "@/lib/inventory";
+import { money, movementKind, type Movement, type MovementKind, type Product, type Profile } from "@/lib/inventory";
+import { registerMovement } from "@/lib/inventory-db";
 import { MovementDialog } from "./MovementDialog";
 import { ProductDialog } from "./ProductDialog";
-import { registerMovement } from "@/lib/inventory-db";
 
-const statusClass: Record<Status, string> = {
-  agotado: "bg-destructive text-destructive-foreground",
-  bajo: "bg-warning text-warning-foreground",
-  ok: "bg-success text-success-foreground",
-  sobrestock: "bg-info text-info-foreground",
+type Section = "inicio" | "inventario" | "movimientos" | "ventas" | "reportes";
+type VisualStatus = "agotado" | "bajo" | "ok";
+
+const navigation = [
+  { id: "inicio" as const, label: "Inicio", icon: Home },
+  { id: "inventario" as const, label: "Inventario", icon: Package },
+  { id: "movimientos" as const, label: "Movimientos", icon: ArrowLeftRight },
+  { id: "ventas" as const, label: "Ventas", icon: ShoppingCart },
+  { id: "reportes" as const, label: "Reportes", icon: FileText },
+];
+
+const sectionCopy: Record<Section, { title: string; description: string }> = {
+  inicio: { title: "Resumen de inventario", description: "Una vista rápida de lo que entra, sale y necesita tu atención." },
+  inventario: { title: "Productos", description: "Consulta existencias y mantén actualizado tu catálogo." },
+  movimientos: { title: "Movimientos", description: "Registra entradas, salidas y ventas en un solo historial." },
+  ventas: { title: "Ventas", description: "Revisa los productos vendidos y el importe registrado." },
+  reportes: { title: "Reportes", description: "Detecta tendencias y el estado general de tus existencias." },
 };
-const chartConfig = { entradas: { label: "Entradas", color: "var(--chart-2)" }, salidas: { label: "Salidas", color: "var(--chart-1)" } } satisfies ChartConfig;
 
-function Kpi({ icon: Icon, label, value, hint }: { icon: typeof Boxes; label: string; value: string; hint: string }) {
+const statusLabel: Record<VisualStatus, string> = { agotado: "Agotado", bajo: "Stock bajo", ok: "Disponible" };
+const statusClass: Record<VisualStatus, string> = {
+  agotado: "bg-destructive/10 text-destructive hover:bg-destructive/10",
+  bajo: "bg-warning/20 text-warning-foreground hover:bg-warning/20",
+  ok: "bg-success/10 text-success hover:bg-success/10",
+};
+const movementLabel: Record<MovementKind, string> = { entrada: "Entrada", salida: "Salida", venta: "Venta" };
+const movementClass: Record<MovementKind, string> = {
+  entrada: "bg-success/10 text-success hover:bg-success/10",
+  salida: "bg-warning/20 text-warning-foreground hover:bg-warning/20",
+  venta: "bg-accent text-primary hover:bg-accent",
+};
+const chartConfig = {
+  entradas: { label: "Entradas", color: "var(--chart-2)" },
+  salidas: { label: "Salidas", color: "var(--chart-1)" },
+} satisfies ChartConfig;
+
+const visualStatus = (p: Product): VisualStatus => (p.stock <= 0 ? "agotado" : p.stock <= p.min ? "bajo" : "ok");
+const formatDate = (date: string) => new Date(date).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+
+function InventorySidebar({ section, onChange, profile, onSignOut }: {
+  section: Section;
+  onChange: (section: Section) => void;
+  profile: Profile;
+  onSignOut: () => void;
+}) {
+  const { setOpenMobile } = useSidebar();
+  const choose = (next: Section) => { onChange(next); setOpenMobile(false); };
+
   return (
-    <Card><CardContent className="flex items-start gap-4 p-5">
-      <div className="rounded-lg bg-accent p-2.5 text-accent-foreground"><Icon className="size-5" /></div>
-      <div className="min-w-0"><p className="text-sm text-muted-foreground">{label}</p><p className="font-display text-2xl font-bold">{value}</p><p className="truncate text-xs text-muted-foreground">{hint}</p></div>
-    </CardContent></Card>
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="p-4">
+        <div className="flex items-center gap-3">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><Boxes className="size-5" /></div>
+          <div className="min-w-0 group-data-[collapsible=icon]:hidden">
+            <p className="font-display text-lg font-bold">Stockwise</p>
+            <p className="truncate text-xs text-muted-foreground">{profile.company}</p>
+          </div>
+        </div>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {navigation.map(({ id, label, icon: Icon }) => (
+                <SidebarMenuItem key={id}>
+                  <SidebarMenuButton
+                    size="lg"
+                    isActive={section === id}
+                    tooltip={label}
+                    onClick={() => choose(id)}
+                    className="rounded-xl px-3 data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:shadow-soft"
+                  >
+                    <Icon /><span>{label}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter className="p-3">
+        <div className="mb-2 rounded-xl bg-accent p-3 group-data-[collapsible=icon]:hidden">
+          <p className="text-xs font-medium text-accent-foreground">Inventario al día</p>
+          <p className="mt-1 text-xs text-muted-foreground">Tus cambios se guardan automáticamente.</p>
+        </div>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton tooltip="Cerrar sesión" onClick={onSignOut} className="rounded-xl">
+              <LogOut /><span>Cerrar sesión</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
   );
 }
 
-export function Dashboard({ profile, data, onChanged, onEditSurvey, onSignOut }: {
-  profile: Profile; data: { products: Product[]; movements: import("@/lib/inventory").Movement[] };
-  onChanged: () => Promise<void>; onEditSurvey: () => void; onSignOut: () => void;
+function Kpi({ icon: Icon, label, value, hint, tone = "primary" }: {
+  icon: typeof Boxes;
+  label: string;
+  value: string;
+  hint: string;
+  tone?: "primary" | "success" | "info" | "warning";
 }) {
-  const { products, movements } = data;
-  const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<Status | "todos">("todos");
-  const mods = modulesFor(profile);
-  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-
-  const save = async (m: Parameters<typeof registerMovement>[0]): Promise<string | null> => {
-    if (!byId.get(m.productId)) return "Elige un producto";
-    try { await registerMovement(m); await onChanged(); return null; }
-    catch (e) { return e instanceof Error ? e.message : "Error"; }
+  const tones = {
+    primary: "bg-accent text-primary",
+    success: "bg-success/10 text-success",
+    info: "bg-info/10 text-info",
+    warning: "bg-warning/20 text-warning-foreground",
   };
+  return (
+    <Card>
+      <CardContent className="flex items-center gap-4 p-5">
+        <div className={`grid size-11 shrink-0 place-items-center rounded-xl ${tones[tone]}`}><Icon className="size-5" /></div>
+        <div className="min-w-0">
+          <p className="text-sm text-muted-foreground">{label}</p>
+          <p className="font-display text-2xl font-bold tracking-tight">{value}</p>
+          <p className="truncate text-xs text-muted-foreground">{hint}</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
-  const counts = products.reduce((a, p) => { a[statusOf(p)]++; return a; }, { agotado: 0, bajo: 0, ok: 0, sobrestock: 0 } as Record<Status, number>);
-  const value = products.reduce((s, p) => s + p.stock * p.cost, 0);
-  const toBuy = products.map((p) => ({ p, qty: suggestedPurchase(p) })).filter((x) => x.qty > 0).sort((a, b) => coverageDays(a.p) - coverageDays(b.p));
-  const buyCost = toBuy.reduce((s, x) => s + x.qty * x.p.cost, 0);
-
-  const chart = useMemo(() => {
-    const days: Record<string, { dia: string; entradas: number; salidas: number }> = {};
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date(Date.now() - i * 86400000);
-      const k = d.toISOString().slice(0, 10);
-      days[k] = { dia: d.toLocaleDateString("es-MX", { day: "2-digit", month: "short" }), entradas: 0, salidas: 0 };
+function MovementChart({ movements, days = 7 }: { movements: Movement[]; days?: number }) {
+  const data = useMemo(() => {
+    const rows: Record<string, { dia: string; entradas: number; salidas: number }> = {};
+    for (let i = days - 1; i >= 0; i--) {
+      const date = new Date(Date.now() - i * 86400000);
+      rows[date.toISOString().slice(0, 10)] = {
+        dia: date.toLocaleDateString("es-MX", { day: "2-digit", month: "short" }), entradas: 0, salidas: 0,
+      };
     }
-    for (const m of movements) { const row = days[m.date.slice(0, 10)]; if (row) row[m.type === "entrada" ? "entradas" : "salidas"] += m.qty; }
-    return Object.values(days);
-  }, [movements]);
-
-  const list = products.filter((p) => (filter === "todos" || statusOf(p) === filter) && `${p.name} ${p.sku} ${p.category} ${p.branch}`.toLowerCase().includes(q.toLowerCase()));
-  const branches = [...new Set(products.filter((p) => !p.stage).map((p) => p.branch))];
+    for (const movement of movements) {
+      const row = rows[movement.date.slice(0, 10)];
+      if (row) row[movement.type === "entrada" ? "entradas" : "salidas"] += movement.qty;
+    }
+    return Object.values(rows);
+  }, [movements, days]);
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <Boxes className="size-7 shrink-0 text-primary" />
-            <div className="min-w-0"><p className="truncate font-display text-lg font-bold">{profile.company}</p><p className="text-xs text-muted-foreground">{profile.sector} · empresa {profile.size}</p></div>
+    <ChartContainer config={chartConfig} className="h-64 w-full">
+      <BarChart data={data} margin={{ left: -18, right: 4, top: 8 }}>
+        <CartesianGrid vertical={false} strokeDasharray="4 4" />
+        <XAxis dataKey="dia" tickLine={false} axisLine={false} fontSize={11} />
+        <YAxis tickLine={false} axisLine={false} width={38} allowDecimals={false} />
+        <ChartTooltip content={<ChartTooltipContent />} />
+        <Bar dataKey="entradas" fill="var(--color-entradas)" radius={[5, 5, 0, 0]} />
+        <Bar dataKey="salidas" fill="var(--color-salidas)" radius={[5, 5, 0, 0]} />
+      </BarChart>
+    </ChartContainer>
+  );
+}
+
+function RecentMovements({ movements, byId, onViewAll }: { movements: Movement[]; byId: Map<string, Product>; onViewAll: () => void }) {
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between space-y-0">
+        <div><CardTitle>Movimientos recientes</CardTitle><CardDescription className="mt-1">Entradas, salidas y ventas</CardDescription></div>
+        <Button variant="ghost" size="sm" onClick={onViewAll}>Ver todos</Button>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {movements.slice(0, 6).map((movement) => {
+          const kind = movementKind(movement);
+          const product = byId.get(movement.productId);
+          return (
+            <div key={movement.id} className="flex items-center gap-3 rounded-xl bg-muted/70 p-3">
+              <div className={`grid size-9 shrink-0 place-items-center rounded-lg ${movementClass[kind]}`}>
+                {kind === "entrada" ? <PackagePlus className="size-4" /> : kind === "venta" ? <ShoppingCart className="size-4" /> : <PackageMinus className="size-4" />}
+              </div>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{product?.name ?? "Producto"}</p><p className="text-xs text-muted-foreground">{formatDate(movement.date)}</p></div>
+              <div className="text-right"><p className="text-sm font-semibold">{movement.type === "entrada" ? "+" : "−"}{movement.qty}</p><p className="text-xs text-muted-foreground">{movementLabel[kind]}</p></div>
+            </div>
+          );
+        })}
+        {movements.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Aún no hay movimientos registrados.</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ProductsTable({ products, lastMovement, defaultBranch, onSaved }: {
+  products: Product[];
+  lastMovement: Map<string, string>;
+  defaultBranch: string;
+  onSaved: () => Promise<void>;
+}) {
+  return (
+    <Card>
+      <CardContent className="overflow-x-auto p-0">
+        <Table>
+          <TableHeader><TableRow><TableHead>Código</TableHead><TableHead>Nombre</TableHead><TableHead>Categoría</TableHead><TableHead className="text-right">Stock</TableHead><TableHead>Estado</TableHead><TableHead>Última actualización</TableHead><TableHead className="w-12"><span className="sr-only">Acciones</span></TableHead></TableRow></TableHeader>
+          <TableBody>
+            {products.map((product) => {
+              const status = visualStatus(product);
+              const updated = lastMovement.get(product.id);
+              return (
+                <TableRow key={product.id}>
+                  <TableCell className="font-mono text-xs text-muted-foreground">{product.sku}</TableCell>
+                  <TableCell className="min-w-48 font-medium">{product.name}</TableCell>
+                  <TableCell>{product.category}</TableCell>
+                  <TableCell className="text-right font-semibold">{product.stock} <span className="text-xs font-normal text-muted-foreground">uds</span></TableCell>
+                  <TableCell><Badge className={statusClass[status]}><span className="mr-1 size-1.5 rounded-full bg-current" />{statusLabel[status]}</Badge></TableCell>
+                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{updated ? formatDate(updated) : "Sin movimientos"}</TableCell>
+                  <TableCell>
+                    <ProductDialog product={product} defaultBranch={defaultBranch} onSaved={onSaved} trigger={<Button variant="ghost" size="icon" aria-label={`Editar ${product.name}`}><Pencil /></Button>} />
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+            {products.length === 0 && <TableRow><TableCell colSpan={7} className="py-12 text-center text-muted-foreground">No encontramos productos con esos filtros.</TableCell></TableRow>}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
+function MovementsTable({ movements, byId }: { movements: Movement[]; byId: Map<string, Product> }) {
+  return (
+    <Card><CardContent className="overflow-x-auto p-0"><Table>
+      <TableHeader><TableRow><TableHead>Fecha</TableHead><TableHead>Tipo</TableHead><TableHead>Producto</TableHead><TableHead className="text-right">Cantidad</TableHead><TableHead>Detalle</TableHead></TableRow></TableHeader>
+      <TableBody>
+        {movements.slice(0, 80).map((movement) => {
+          const kind = movementKind(movement);
+          return <TableRow key={movement.id}>
+            <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(movement.date)}</TableCell>
+            <TableCell><Badge className={movementClass[kind]}>{movementLabel[kind]}</Badge></TableCell>
+            <TableCell className="min-w-44 font-medium">{byId.get(movement.productId)?.name ?? "Producto"}</TableCell>
+            <TableCell className="text-right font-semibold">{movement.type === "entrada" ? "+" : "−"}{movement.qty}</TableCell>
+            <TableCell className="min-w-44 text-muted-foreground">{movement.note}</TableCell>
+          </TableRow>;
+        })}
+        {movements.length === 0 && <TableRow><TableCell colSpan={5} className="py-12 text-center text-muted-foreground">Aún no hay movimientos registrados.</TableCell></TableRow>}
+      </TableBody>
+    </Table></CardContent></Card>
+  );
+}
+
+export function Dashboard({ profile, data, onChanged, onSignOut }: {
+  profile: Profile;
+  data: { products: Product[]; movements: Movement[] };
+  onChanged: () => Promise<void>;
+  onSignOut: () => void;
+}) {
+  const { products, movements } = data;
+  const [section, setSection] = useState<Section>("inicio");
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("todas");
+  const byId = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
+  const categories = useMemo(() => [...new Set(products.map((product) => product.category))].sort(), [products]);
+  const defaultBranch = products[0]?.branch ?? "Almacén principal";
+  const sales = movements.filter((movement) => movementKind(movement) === "venta");
+  const saleTotal = sales.reduce((sum, movement) => sum + movement.qty * (byId.get(movement.productId)?.price ?? 0), 0);
+  const saleUnits = sales.reduce((sum, movement) => sum + movement.qty, 0);
+  const entries = movements.filter((movement) => movement.type === "entrada").reduce((sum, movement) => sum + movement.qty, 0);
+  const exits = movements.filter((movement) => movement.type === "salida").reduce((sum, movement) => sum + movement.qty, 0);
+  const totalStock = products.reduce((sum, product) => sum + product.stock, 0);
+  const lowStock = products.filter((product) => visualStatus(product) !== "ok");
+  const filtered = products.filter((product) =>
+    (category === "todas" || product.category === category) &&
+    `${product.sku} ${product.name} ${product.category}`.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const lastMovement = useMemo(() => {
+    const result = new Map<string, string>();
+    for (const movement of movements) {
+      const previous = result.get(movement.productId);
+      if (!previous || movement.date > previous) result.set(movement.productId, movement.date);
+    }
+    return result;
+  }, [movements]);
+
+  const saveMovement = async (movement: Parameters<typeof registerMovement>[0]): Promise<string | null> => {
+    if (!byId.get(movement.productId)) return "Elige un producto";
+    try { await registerMovement(movement); await onChanged(); return null; }
+    catch (error) { return error instanceof Error ? error.message : "No se pudo guardar el movimiento"; }
+  };
+
+  const copy = sectionCopy[section];
+  const summary = <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <Kpi icon={Boxes} label="Stock total" value={totalStock.toLocaleString("es-MX")} hint={`${products.length} productos en el catálogo`} />
+    <Kpi icon={CircleDollarSign} label="Ventas" value={money(saleTotal)} hint={`${sales.length} ventas · ${saleUnits} unidades`} tone="success" />
+    <Kpi icon={ArrowDownToLine} label="Entradas" value={entries.toLocaleString("es-MX")} hint="Unidades recibidas" tone="info" />
+    <Kpi icon={ArrowUpFromLine} label="Salidas" value={exits.toLocaleString("es-MX")} hint="Unidades, incluidas las ventas" tone="warning" />
+  </div>;
+
+  return (
+    <SidebarProvider>
+      <InventorySidebar section={section} onChange={setSection} profile={profile} onSignOut={onSignOut} />
+      <SidebarInset>
+        <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
+          <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
+            <SidebarTrigger className="size-9 shrink-0" aria-label="Abrir o cerrar el menú" />
+            <div className="relative min-w-44 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input aria-label="Buscar productos" value={query} onChange={(event) => { setQuery(event.target.value); if (event.target.value) setSection("inventario"); }} placeholder="Buscar por nombre o código…" className="h-10 bg-card pl-9" />
+            </div>
+            <Select value={category} onValueChange={(value) => { setCategory(value); if (value !== "todas") setSection("inventario"); }}>
+              <SelectTrigger aria-label="Filtrar por categoría" className="h-10 w-full bg-card sm:w-48"><SelectValue placeholder="Categoría" /></SelectTrigger>
+              <SelectContent><SelectItem value="todas">Todas las categorías</SelectItem>{categories.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
+            </Select>
+            <ProductDialog defaultBranch={defaultBranch} onSaved={onChanged} trigger={<Button className="h-10"><Plus /><span className="hidden sm:inline">Agregar producto</span><span className="sm:hidden">Producto</span></Button>} />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <MovementDialog products={products} onSave={save} defaultType="entrada" trigger={<Button><PackagePlus /> Entrada</Button>} />
-            <MovementDialog products={products} onSave={save} defaultType="salida" trigger={<Button variant="outline"><PackageMinus /> Salida</Button>} />
-            <ProductDialog defaultBranch={products[0]?.branch ?? "Almacén principal"} manufacturing={mods.manufacturing} onSaved={onChanged} trigger={<Button variant="outline"><Plus /> Producto</Button>} />
-            <Button variant="ghost" onClick={onEditSurvey}><RefreshCcw /> Encuesta</Button>
-            <Button variant="ghost" onClick={onSignOut} aria-label="Cerrar sesión"><LogOut /></Button>
+        </header>
+
+        <div className="mx-auto w-full max-w-[1500px] space-y-6 p-4 sm:p-6 lg:p-8">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div><h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{copy.title}</h1><p className="mt-1 text-sm text-muted-foreground">{copy.description}</p></div>
+            {section === "inicio" && lowStock.length > 0 && <Badge className="bg-warning/20 px-3 py-1.5 text-warning-foreground hover:bg-warning/20"><AlertTriangle className="mr-1 size-3.5" />{lowStock.length} productos requieren atención</Badge>}
           </div>
-        </div>
-      </header>
 
-      <main className="mx-auto max-w-7xl space-y-6 px-5 py-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Kpi icon={Boxes} label="Valor del inventario" value={money(value)} hint={`${products.length} productos registrados`} />
-          <Kpi icon={AlertTriangle} label="Riesgo de desabasto" value={String(counts.agotado + counts.bajo)} hint={`${counts.agotado} agotados · ${counts.bajo} bajo mínimo`} />
-          <Kpi icon={TrendingUp} label="Sobrestock" value={String(counts.sobrestock)} hint="Productos arriba del máximo" />
-          <Kpi icon={ShoppingCart} label="Compra sugerida" value={money(buyCost)} hint={`${toBuy.length} productos por reponer`} />
-        </div>
+          {section === "inicio" && <>
+            {summary}
+            <div className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
+              <Card><CardHeader><CardTitle>Actividad de los últimos 7 días</CardTitle><CardDescription>Unidades de entrada y salida</CardDescription></CardHeader><CardContent><MovementChart movements={movements} /></CardContent></Card>
+              <RecentMovements movements={movements} byId={byId} onViewAll={() => setSection("movimientos")} />
+            </div>
+          </>}
 
-        <Tabs defaultValue="resumen">
-          <TabsList className="h-auto flex-wrap">
-            <TabsTrigger value="resumen">Resumen</TabsTrigger>
-            <TabsTrigger value="productos">Existencias</TabsTrigger>
-            <TabsTrigger value="compras">Plan de compras</TabsTrigger>
-            <TabsTrigger value="movimientos">Movimientos</TabsTrigger>
-            {mods.retail && <TabsTrigger value="sucursales">Sucursales y en línea</TabsTrigger>}
-            {mods.manufacturing && <TabsTrigger value="manufactura">Manufactura</TabsTrigger>}
-          </TabsList>
+          {section === "inventario" && <ProductsTable products={filtered} lastMovement={lastMovement} defaultBranch={defaultBranch} onSaved={onChanged} />}
 
-          <TabsContent value="resumen" className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-            <Card><CardHeader><CardTitle>Entradas vs. salidas</CardTitle><CardDescription>Unidades en los últimos 14 días</CardDescription></CardHeader>
-              <CardContent><ChartContainer config={chartConfig} className="h-72 w-full">
-                <BarChart data={chart}><CartesianGrid vertical={false} /><XAxis dataKey="dia" tickLine={false} axisLine={false} fontSize={11} /><YAxis tickLine={false} axisLine={false} width={30} />
-                  <ChartTooltip content={<ChartTooltipContent />} /><Bar dataKey="entradas" fill="var(--color-entradas)" radius={4} /><Bar dataKey="salidas" fill="var(--color-salidas)" radius={4} /></BarChart>
-              </ChartContainer></CardContent></Card>
-            <Card><CardHeader><CardTitle>Salud del inventario</CardTitle><CardDescription>Distribución por estado</CardDescription></CardHeader>
-              <CardContent className="space-y-4">{(Object.keys(counts) as Status[]).map((s) => (
-                <div key={s} className="space-y-1.5"><div className="flex justify-between text-sm"><span>{statusLabel[s]}</span><span className="font-semibold">{counts[s]}</span></div>
-                  <Progress value={(counts[s] / Math.max(1, products.length)) * 100} /></div>))}
-                <div className="rounded-lg bg-muted p-3 text-sm"><p className="font-medium">Alertas urgentes</p>
-                  <ul className="mt-2 space-y-1 text-muted-foreground">{toBuy.slice(0, 4).map(({ p }) => <li key={p.id}>• {p.name} ({p.branch}): {p.stock} uds, alcanza {coverageDays(p)} días</li>)}</ul></div>
+          {section === "movimientos" && <>
+            <div className="flex flex-wrap gap-2">
+              <MovementDialog products={products} onSave={saveMovement} defaultKind="entrada" trigger={<Button><PackagePlus />Registrar entrada</Button>} />
+              <MovementDialog products={products} onSave={saveMovement} defaultKind="salida" trigger={<Button variant="outline"><PackageMinus />Registrar salida</Button>} />
+              <MovementDialog products={products} onSave={saveMovement} defaultKind="venta" trigger={<Button variant="outline"><ShoppingCart />Registrar venta</Button>} />
+            </div>
+            <MovementsTable movements={movements} byId={byId} />
+          </>}
+
+          {section === "ventas" && <>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Kpi icon={CircleDollarSign} label="Importe de ventas" value={money(saleTotal)} hint="Calculado con el precio actual" tone="success" />
+              <Kpi icon={ShoppingCart} label="Productos vendidos" value={saleUnits.toLocaleString("es-MX")} hint={`${sales.length} operaciones registradas`} />
+              <Kpi icon={FileText} label="Venta promedio" value={money(sales.length ? saleTotal / sales.length : 0)} hint="Por operación" tone="info" />
+            </div>
+            <MovementDialog products={products} onSave={saveMovement} defaultKind="venta" trigger={<Button className="w-fit"><ShoppingCart />Registrar venta</Button>} />
+            <Card><CardContent className="overflow-x-auto p-0"><Table>
+              <TableHeader><TableRow><TableHead>Fecha</TableHead><TableHead>Producto</TableHead><TableHead>Detalle</TableHead><TableHead className="text-right">Unidades</TableHead><TableHead className="text-right">Importe</TableHead></TableRow></TableHeader>
+              <TableBody>{sales.slice(0, 80).map((movement) => {
+                const product = byId.get(movement.productId);
+                return <TableRow key={movement.id}><TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(movement.date)}</TableCell><TableCell className="min-w-44 font-medium">{product?.name ?? "Producto"}</TableCell><TableCell className="min-w-40 text-muted-foreground">{movement.note}</TableCell><TableCell className="text-right">{movement.qty}</TableCell><TableCell className="text-right font-semibold">{money(movement.qty * (product?.price ?? 0))}</TableCell></TableRow>;
+              })}{sales.length === 0 && <TableRow><TableCell colSpan={5} className="py-12 text-center text-muted-foreground">Aún no hay ventas registradas.</TableCell></TableRow>}</TableBody>
+            </Table></CardContent></Card>
+          </>}
+
+          {section === "reportes" && <div className="space-y-4">
+            <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+              <Card><CardHeader><CardTitle>Entradas y salidas</CardTitle><CardDescription>Actividad de los últimos 14 días</CardDescription></CardHeader><CardContent><MovementChart movements={movements} days={14} /></CardContent></Card>
+              <Card><CardHeader><CardTitle>Estado del inventario</CardTitle><CardDescription>Productos según su disponibilidad</CardDescription></CardHeader><CardContent className="space-y-5">
+                {(["ok", "bajo", "agotado"] as VisualStatus[]).map((status) => {
+                  const count = products.filter((product) => visualStatus(product) === status).length;
+                  return <div key={status} className="space-y-2"><div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><span className={`size-2 rounded-full ${status === "ok" ? "bg-success" : status === "bajo" ? "bg-warning" : "bg-destructive"}`} />{statusLabel[status]}</span><span className="font-semibold">{count}</span></div><Progress value={(count / Math.max(products.length, 1)) * 100} /></div>;
+                })}
               </CardContent></Card>
-          </TabsContent>
-
-          <TabsContent value="productos">
-            <Card><CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between"><CardTitle>Existencias</CardTitle>
-              <div className="flex flex-wrap gap-2"><Input className="w-56" placeholder="Buscar producto, SKU…" value={q} onChange={(e) => setQ(e.target.value)} />
-                {(["todos", "agotado", "bajo", "ok", "sobrestock"] as const).map((s) => <Button key={s} size="sm" variant={filter === s ? "default" : "outline"} onClick={() => setFilter(s)}>{s === "todos" ? "Todos" : statusLabel[s]}</Button>)}</div></CardHeader>
-              <CardContent className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Producto</TableHead><TableHead>Ubicación</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Mín / Máx</TableHead><TableHead className="text-right">Cobertura</TableHead><TableHead>Estado</TableHead></TableRow></TableHeader>
-                <TableBody>{list.map((p) => { const s = statusOf(p); const c = coverageDays(p); return (
-                  <TableRow key={p.id}><TableCell><p className="font-medium">{p.name}</p><p className="text-xs text-muted-foreground">{p.sku} · {p.category}</p></TableCell><TableCell>{p.branch}</TableCell>
-                    <TableCell className="text-right font-semibold">{p.stock}</TableCell><TableCell className="text-right text-muted-foreground">{p.min} / {p.max}</TableCell>
-                    <TableCell className="text-right">{c === Infinity ? "—" : `${c} días`}</TableCell><TableCell><Badge className={statusClass[s]}>{statusLabel[s]}</Badge></TableCell></TableRow>); })}
-                  {list.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">Sin resultados</TableCell></TableRow>}</TableBody></Table></CardContent></Card>
-          </TabsContent>
-
-          <TabsContent value="compras">
-            <Card><CardHeader><CardTitle>Plan de compras sugerido</CardTitle><CardDescription>Se compra cuando el stock llega al punto de reorden (mínimo + ventas diarias × días de entrega del proveedor), hasta completar el máximo.</CardDescription></CardHeader>
-              <CardContent className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Producto</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Alcanza</TableHead><TableHead className="text-right">Entrega</TableHead><TableHead className="text-right">Comprar</TableHead><TableHead className="text-right">Costo</TableHead></TableRow></TableHeader>
-                <TableBody>{toBuy.map(({ p, qty }) => (<TableRow key={p.id}><TableCell><p className="font-medium">{p.name}</p><p className="text-xs text-muted-foreground">{p.branch}</p></TableCell><TableCell className="text-right">{p.stock}</TableCell>
-                  <TableCell className={`text-right ${coverageDays(p) < p.leadTimeDays ? "font-semibold text-destructive" : ""}`}>{coverageDays(p)} días</TableCell><TableCell className="text-right">{p.leadTimeDays} días</TableCell>
-                  <TableCell className="text-right font-semibold">{qty} uds</TableCell><TableCell className="text-right">{money(qty * p.cost)}</TableCell></TableRow>))}
-                  {toBuy.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">No hay compras pendientes</TableCell></TableRow>}</TableBody></Table></CardContent></Card>
-          </TabsContent>
-
-          <TabsContent value="movimientos">
-            <Card><CardHeader><CardTitle>Historial de movimientos</CardTitle></CardHeader>
-              <CardContent className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Fecha</TableHead><TableHead>Tipo</TableHead><TableHead>Producto</TableHead><TableHead className="text-right">Cantidad</TableHead><TableHead>Nota</TableHead></TableRow></TableHeader>
-                <TableBody>{movements.slice(0, 60).map((m) => { const p = byId.get(m.productId); return (
-                  <TableRow key={m.id}><TableCell className="whitespace-nowrap text-muted-foreground">{new Date(m.date).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" })}</TableCell>
-                    <TableCell><Badge variant={m.type === "entrada" ? "default" : "secondary"}>{m.type === "entrada" ? "Entrada" : "Salida"}</Badge></TableCell>
-                    <TableCell>{p?.name} <span className="text-xs text-muted-foreground">· {p?.branch}</span></TableCell><TableCell className="text-right font-semibold">{m.type === "entrada" ? "+" : "−"}{m.qty}</TableCell><TableCell className="text-muted-foreground">{m.note}</TableCell></TableRow>); })}</TableBody></Table></CardContent></Card>
-          </TabsContent>
-
-          {mods.retail && <TabsContent value="sucursales" className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{branches.map((b) => { const ps = products.filter((p) => p.branch === b); const risk = ps.filter((p) => ["agotado", "bajo"].includes(statusOf(p))).length; return (
-              <Card key={b}><CardContent className="p-5"><div className="flex items-center gap-2"><Store className="size-4 text-primary" /><p className="font-semibold">{b}</p></div>
-                <p className="mt-3 font-display text-2xl font-bold">{ps.reduce((s, p) => s + p.stock, 0)} <span className="text-sm font-normal text-muted-foreground">uds</span></p>
-                <p className="text-sm text-muted-foreground">{ps.length} productos · {risk} en riesgo</p></CardContent></Card>); })}</div>
-            {profile.online && <Card><CardHeader><CardTitle className="flex items-center gap-2"><Globe className="size-5" /> Disponibilidad en línea</CardTitle><CardDescription>Pedidos en línea recientes: {movements.filter((m) => m.note === "Pedido en línea").length}</CardDescription></CardHeader>
-              <CardContent className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{products.filter((p) => p.online).map((p) => (
-                <div key={p.id} className="flex items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm"><span className="min-w-0 truncate">{p.name} · {p.branch}</span>
-                  <Badge className={p.stock > 0 ? statusClass.ok : statusClass.agotado}>{p.stock > 0 ? "Disponible" : "Sin stock"}</Badge></div>))}</CardContent></Card>}
-          </TabsContent>}
-
-          {mods.manufacturing && <TabsContent value="manufactura">
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{(Object.keys(stageLabel) as Stage[]).map((st) => (
-              <Card key={st}><CardHeader><CardTitle className="flex items-center gap-2 text-base"><Factory className="size-4 text-primary" /> {stageLabel[st]}</CardTitle></CardHeader>
-                <CardContent className="space-y-3">{products.filter((p) => p.stage === st).map((p) => { const s = statusOf(p); return (
-                  <div key={p.id} className="rounded-lg border border-border p-3"><div className="flex items-start justify-between gap-2"><p className="text-sm font-medium">{p.name}</p><Badge className={statusClass[s]}>{statusLabel[s]}</Badge></div>
-                    <Progress className="mt-2" value={Math.min(100, (p.stock / p.max) * 100)} /><p className="mt-1 text-xs text-muted-foreground">{p.stock} de {p.max} uds máx.</p></div>); })}</CardContent></Card>))}</div>
-          </TabsContent>}
-        </Tabs>
-        <p className="flex items-center gap-2 text-xs text-muted-foreground"><PackageCheck className="size-4" /> Tu inventario se guarda automáticamente en la nube.</p>
-      </main>
-    </div>
+            </div>
+            <Card><CardHeader><CardTitle>Existencias por categoría</CardTitle><CardDescription>Unidades disponibles en cada categoría</CardDescription></CardHeader><CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {categories.map((item) => {
+                const stock = products.filter((product) => product.category === item).reduce((sum, product) => sum + product.stock, 0);
+                return <div key={item} className="rounded-xl bg-muted/70 p-4"><p className="text-sm font-medium">{item}</p><p className="mt-1 font-display text-2xl font-bold">{stock.toLocaleString("es-MX")} <span className="text-sm font-normal text-muted-foreground">uds</span></p><Progress className="mt-3" value={(stock / Math.max(totalStock, 1)) * 100} /></div>;
+              })}
+              {categories.length === 0 && <p className="text-sm text-muted-foreground">Agrega productos para ver este reporte.</p>}
+            </CardContent></Card>
+          </div>}
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

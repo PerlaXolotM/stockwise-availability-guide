@@ -31,7 +31,6 @@ function Loading() {
 function Index() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
-  const [editing, setEditing] = useState(false);
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,10 +51,10 @@ function Index() {
   if (user === undefined) return <Loading />;
   if (!user) return <AuthScreen />;
   if (profile === undefined) return <Loading />;
-  if (!profile || editing)
+  if (!profile)
     return <Survey initial={profile} onDone={async (p, demo) => {
-      await saveCompany(user.id, p, demo); setProfile(p); setEditing(false); await refresh();
+      await saveCompany(user.id, p, demo); setProfile(p); await refresh();
     }} />;
   if (!data) return <Loading />;
-  return <Dashboard profile={profile} data={data} onChanged={refresh} onEditSurvey={() => setEditing(true)} onSignOut={() => supabase.auth.signOut()} />;
+  return <Dashboard profile={profile} data={data} onChanged={refresh} onSignOut={() => supabase.auth.signOut()} />;
 }

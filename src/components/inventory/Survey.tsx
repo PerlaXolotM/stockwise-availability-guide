@@ -16,7 +16,7 @@ function Choice({ active, onClick, children }: { active: boolean; onClick: () =>
   );
 }
 
-export function Survey({ onDone, initial, onCancel }: { onDone: (p: Profile, demo: boolean) => Promise<void>; initial: Profile | null; onCancel?: () => void }) {
+export function Survey({ onDone, initial, onCancel }: { onDone: (p: Profile, demo: boolean) => Promise<void>; initial: Profile | null; onCancel?: (() => void) | undefined }) {
   const [p, setP] = useState<Profile>(initial ?? { company: "", sector: "", size: "pequeña", branches: 1, online: false, manufactures: false });
   const [demo, setDemo] = useState(!initial);
   const [busy, setBusy] = useState(false);

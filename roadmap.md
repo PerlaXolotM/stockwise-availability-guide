@@ -7,5 +7,6 @@
 - [x] Modo oscuro global, acceso a Reportes desde Inicio y orden del menú
 - [x] Proveedor y acciones en Plan de compras, sin unidades sugeridas y con salidas enteras
 - [x] Verificar cálculos y formulario con 12 pruebas; modo oscuro en computadora y celular sin iniciar sesión
-- [ ] Costo editable vinculado a la inversión estimada del Plan de compras
-- [ ] Selector de unidad en movimientos y verificación de guardado
+- [x] Costo editable vinculado a la inversión estimada del Plan de compras
+- [x] Selector de unidad en movimientos; 14 pruebas pasan y compilación correcta
+- [ ] Verificar guardado con sesión real: no se autorizó crear una cuenta de prueba

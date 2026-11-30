@@ -41,7 +41,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
-  SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -100,14 +99,14 @@ function InventorySidebar({ section, onChange, profile, companies, onSwitchCompa
   profile: Company;
   onSignOut: () => void;
 }) {
-  const { setOpenMobile } = useSidebar();
+  const { setOpenMobile, toggleSidebar } = useSidebar();
   const choose = (next: Section) => { onChange(next); setOpenMobile(false); };
 
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="p-4 group-data-[collapsible=icon]:p-2">
         <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
-          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:rounded-lg"><Boxes className="size-5 group-data-[collapsible=icon]:size-4" /></div>
+          <button type="button" onClick={toggleSidebar} aria-label="Abrir o cerrar el menú" title="Abrir o cerrar el menú" className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl bg-primary text-primary-foreground transition-colors hover:opacity-90 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:rounded-lg"><Boxes className="size-5 group-data-[collapsible=icon]:size-4" /></button>
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
             <p className="font-display text-lg font-bold">Stockwise</p>
             <div className="flex items-center gap-1">
@@ -363,7 +362,6 @@ export function Dashboard({ profile, companies, onSwitchCompany, onAddCompany, d
       <SidebarInset>
         <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
           <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
-            <SidebarTrigger className="size-9 shrink-0" aria-label="Abrir o cerrar el menú" />
             <div className="relative min-w-44 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input aria-label="Buscar productos" value={query} onChange={(event) => { setQuery(event.target.value); if (event.target.value) setSection("inventario"); }} placeholder="Buscar por nombre o código…" className="h-10 bg-card pl-9" />

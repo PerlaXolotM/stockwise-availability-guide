@@ -382,7 +382,7 @@ export function Dashboard({ profile, companies, onSwitchCompany, onAddCompany, d
   const stockRows: KpiRow[] = [...products].sort((a, b) => b.stock - a.stock).map((p) => ({ id: p.id, name: p.name, sub: p.sku, qty: `${p.stock} ${p.unit ?? "piezas"}` }));
   const entryRows: KpiRow[] = unitsWhere((m) => movementKind(m) === "entrada").map(toRow);
   const exitRows: KpiRow[] = unitsWhere((m) => m.type === "salida").map(toRow);
-  const saleRows: KpiRow[] = unitsWhere((m) => movementKind(m) === "venta").map(({ product, qty }) => ({ ...toRow({ product, qty }), extra: `Precio ${money(product?.price ?? 0)} · ${money(qty * (product?.price ?? 0))}` }));
+  const saleRows: KpiRow[] = unitsWhere((m) => movementKind(m) === "venta").map(({ product, qty }) => ({ ...toRow({ product, qty }), extra: `Precio ${money(product?.price ?? 0)}\u00a0` }));
 
   const copy = sectionCopy[section];
   const summary = <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

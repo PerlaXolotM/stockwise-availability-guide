@@ -373,21 +373,23 @@ export function Dashboard({ profile, companies, onSwitchCompany, onAddCompany, d
     catch (error) { return error instanceof Error ? error.message : "No se pudo guardar el movimiento"; }
   };
 
-  const unitsByKind = (kind: MovementKind) => {
+  const unitsWhere = (test: (movement: Movement) => boolean) => {
     const totals = new Map<string, number>();
-    for (const movement of movements) if (movementKind(movement) === kind) totals.set(movement.productId, (totals.get(movement.productId) ?? 0) + movement.qty);
+    for (const movement of movements) if (test(movement)) totals.set(movement.productId, (totals.get(movement.productId) ?? 0) + movement.qty);
     return [...totals.entries()].map(([id, qty]) => ({ product: byId.get(id), qty })).sort((a, b) => b.qty - a.qty);
   };
+  const toRow = ({ product, qty }: { product: Product | undefined; qty: number }): KpiRow => ({ id: product?.id ?? "otro", name: product?.name ?? "Producto", sub: product?.sku ?? "", qty: `${qty} ${product?.unit ?? "piezas"}` });
   const stockRows: KpiRow[] = [...products].sort((a, b) => b.stock - a.stock).map((p) => ({ id: p.id, name: p.name, sub: p.sku, qty: `${p.stock} ${p.unit ?? "piezas"}` }));
-  const entryRows: KpiRow[] = unitsByKind("entrada").map(({ product, qty }) => ({ id: product?.id ?? "otro", name: product?.name ?? "Producto", sub: product?.sku ?? "", qty: `${qty} ${product?.unit ?? "piezas"}` }));
-  const saleRows: KpiRow[] = unitsByKind("venta").map(({ product, qty }) => ({ id: product?.id ?? "otro", name: product?.name ?? "Producto", sub: product?.sku ?? "", qty: `${qty} ${product?.unit ?? "piezas"}`, extra: `Precio ${money(product?.price ?? 0)} · ${money(qty * (product?.price ?? 0))}` }));
+  const entryRows: KpiRow[] = unitsWhere((m) => movementKind(m) === "entrada").map(toRow);
+  const exitRows: KpiRow[] = unitsWhere((m) => m.type === "salida").map(toRow);
+  const saleRows: KpiRow[] = unitsWhere((m) => movementKind(m) === "venta").map(({ product, qty }) => ({ ...toRow({ product, qty }), extra: `Precio ${money(product?.price ?? 0)} · ${money(qty * (product?.price ?? 0))}` }));
 
   const copy = sectionCopy[section];
   const summary = <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <Kpi icon={Boxes} label="Stock total" value={totalStock.toLocaleString("es-MX")} hint={`${products.length} productos en el catálogo`} dialog={{ title: "Existencias por producto", description: "Cantidad disponible de cada producto.", body: <KpiList rows={stockRows} empty="Aún no hay productos en el catálogo." /> }} />
     <Kpi icon={CircleDollarSign} label="Ventas" value={money(saleTotal)} hint={`${sales.length} ventas · ${saleUnits} unidades`} tone="success" dialog={{ title: "Ventas por producto", description: "Producto, cantidad vendida y precio.", body: <KpiList rows={saleRows} empty="Aún no hay ventas registradas." /> }} />
     <Kpi icon={ArrowDownToLine} label="Entradas" value={entries.toLocaleString("es-MX")} hint="Unidades recibidas" tone="info" dialog={{ title: "Entradas por producto", description: "Cantidad recibida de cada producto.", body: <KpiList rows={entryRows} empty="Aún no hay entradas registradas." /> }} />
-    <Kpi icon={ArrowUpFromLine} label="Salidas" value={exits.toLocaleString("es-MX")} hint="Unidades, incluidas las ventas" tone="warning" />
+    <Kpi icon={ArrowUpFromLine} label="Salidas" value={exits.toLocaleString("es-MX")} hint="Unidades, incluidas las ventas" tone="warning" dialog={{ title: "Salidas por producto", description: "Cantidad que salió de cada producto.", body: <KpiList rows={exitRows} empty="Aún no hay salidas registradas." /> }} />
   </div>;
 
   return (

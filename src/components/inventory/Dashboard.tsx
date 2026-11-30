@@ -277,7 +277,7 @@ function ProductsTable({ products, lastMovement, defaultBranch, companyId, onSav
     <Card>
       <CardContent className="overflow-x-auto p-0">
         <Table>
-          <TableHeader><TableRow><TableHead>Código</TableHead><TableHead>Nombre</TableHead><TableHead>Categoría</TableHead><TableHead className="text-right">Stock</TableHead><TableHead>Estado</TableHead><TableHead>Última actualización</TableHead><TableHead className="w-24"><span className="sr-only">Acciones</span></TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Código</TableHead><TableHead>Nombre</TableHead><TableHead>Categoría</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Precio de venta</TableHead><TableHead>Estado</TableHead><TableHead>Última actualización</TableHead><TableHead className="w-24"><span className="sr-only">Acciones</span></TableHead></TableRow></TableHeader>
           <TableBody>
             {products.map((product) => {
               const status = visualStatus(product);
@@ -288,6 +288,7 @@ function ProductsTable({ products, lastMovement, defaultBranch, companyId, onSav
                   <TableCell className="min-w-48 font-medium">{product.name}</TableCell>
                   <TableCell>{product.category}</TableCell>
                   <TableCell className="text-right font-semibold">{product.stock} <span className="text-xs font-normal text-muted-foreground">{product.unit ?? "piezas"}</span></TableCell>
+                  <TableCell className="whitespace-nowrap text-right font-semibold">{money(product.price)}</TableCell>
                   <TableCell><Badge className={statusClass[status]}><span className="mr-1 size-1.5 rounded-full bg-current" />{statusLabel[status]}</Badge></TableCell>
                   <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{updated ? formatDate(updated) : "Sin movimientos"}</TableCell>
                   <TableCell>
@@ -302,7 +303,7 @@ function ProductsTable({ products, lastMovement, defaultBranch, companyId, onSav
                 </TableRow>
               );
             })}
-            {products.length === 0 && <TableRow><TableCell colSpan={7} className="py-12 text-center text-muted-foreground">No encontramos productos con esos filtros.</TableCell></TableRow>}
+            {products.length === 0 && <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">No encontramos productos con esos filtros.</TableCell></TableRow>}
           </TableBody>
         </Table>
       </CardContent>

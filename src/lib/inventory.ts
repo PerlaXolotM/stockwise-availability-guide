@@ -17,6 +17,7 @@ export interface Product {
   online: boolean;
   stage?: Stage;
   unit?: Unit;
+  supplier?: string;
 }
 
 export const units = ["piezas", "kg", "gr", "litros", "cajas"] as const;
@@ -117,4 +118,13 @@ export function dailyOutflow(p: Pick<Product, "id" | "dailySales">, movements: P
   const since = now - days * 86400000;
   const out = movements.filter((m) => m.productId === p.id && m.type === "salida" && new Date(m.date).getTime() >= since).reduce((s, m) => s + m.qty, 0);
   return out > 0 ? out / days : p.dailySales;
+}
+
+/** Whole-number display for the purchase table; calculations keep the exact average. */
+export function wholeOutflow(rate: number): number {
+  return Math.ceil(Math.max(0, rate));
+}
+
+export function validDailySales(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0;
 }

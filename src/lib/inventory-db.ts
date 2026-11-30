@@ -9,6 +9,7 @@ const toProduct = (r: ProductRow): Product => ({
   id: r.id, sku: r.sku, name: r.name, category: r.category, branch: r.branch, stock: r.stock, min: r.min, max: r.max,
   cost: Number(r.cost), price: Number(r.price), dailySales: Number(r.daily_sales), leadTimeDays: r.lead_time_days, online: r.online,
   unit: r.unit as Unit,
+  supplier: r.supplier,
   ...(r.stage ? { stage: r.stage as Stage } : {}),
 });
 
@@ -59,14 +60,16 @@ export async function addProduct(companyId: string, p: Omit<Product, "id">) {
   const { error } = await supabase.from("products").insert({
     sku: p.sku, name: p.name, category: p.category, branch: p.branch, stock: p.stock, min: p.min, max: p.max, cost: p.cost,
     price: p.price, daily_sales: p.dailySales, lead_time_days: p.leadTimeDays, online: p.online, stage: p.stage ?? null, unit: p.unit ?? "piezas", company_id: companyId,
+    supplier: p.supplier ?? "",
   });
   if (error) throw new Error(error.message);
 }
 
 /** Edits catalog details only; stock always changes through register_movement. */
-export async function updateProduct(id: string, p: Pick<Product, "sku" | "name" | "category" | "min" | "max" | "price" | "unit">) {
+export async function updateProduct(id: string, p: Pick<Product, "sku" | "name" | "category" | "min" | "max" | "price" | "unit" | "supplier" | "dailySales" | "leadTimeDays">) {
   const { error } = await supabase.from("products").update({
     sku: p.sku, name: p.name, category: p.category, min: p.min, max: p.max, price: p.price, unit: p.unit ?? "piezas",
+    supplier: p.supplier ?? "", daily_sales: p.dailySales, lead_time_days: p.leadTimeDays,
   }).eq("id", id);
   if (error) throw new Error(error.message);
 }

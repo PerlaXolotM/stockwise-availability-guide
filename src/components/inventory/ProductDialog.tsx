@@ -4,11 +4,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { addProduct, updateProduct } from "@/lib/inventory-db";
-import { units, type Product, type Unit } from "@/lib/inventory";
+import { units, validDailySales, type Product, type Unit } from "@/lib/inventory";
 
-type FormValues = { sku: string; name: string; category: string; min: string; max: string; price: string; unit: Unit };
+type FormValues = { sku: string; name: string; category: string; min: string; max: string; price: string; unit: Unit; supplier: string; dailySales: string; leadTimeDays: string };
 
-const blankForm: FormValues = { sku: "", name: "", category: "", min: "5", max: "50", price: "", unit: "piezas" };
+const blankForm: FormValues = { sku: "", name: "", category: "", min: "5", max: "50", price: "", unit: "piezas", supplier: "", dailySales: "0", leadTimeDays: "3" };
 const formFor = (product?: Product): FormValues => product ? {
   sku: product.sku,
   name: product.name,
@@ -17,12 +17,18 @@ const formFor = (product?: Product): FormValues => product ? {
   max: String(product.max),
   price: String(product.price),
   unit: product.unit ?? "piezas",
+  supplier: product.supplier ?? "",
+  dailySales: String(Math.ceil(product.dailySales)),
+  leadTimeDays: String(product.leadTimeDays),
 } : blankForm;
 
 const fields = [
   ["sku", "Código", "text"],
   ["name", "Nombre", "text"],
   ["category", "Categoría", "text"],
+  ["supplier", "Proveedor", "text"],
+  ["dailySales", "Salidas/día estimadas", "number"],
+  ["leadTimeDays", "Entrega del proveedor (días)", "number"],
   ["min", "Stock mínimo", "number"],
   ["max", "Stock máximo", "number"],
   ["price", "Precio de venta", "number"],
@@ -39,7 +45,7 @@ export function ProductDialog({ trigger, defaultBranch, companyId, product, onSa
   const [values, setValues] = useState<FormValues>(() => formFor(product));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const number = (key: "min" | "max" | "price") => Number(values[key]) || 0;
+  const number = (key: "min" | "max" | "price" | "dailySales" | "leadTimeDays") => Number(values[key]) || 0;
 
   const changeOpen = (next: boolean) => {
     setOpen(next);
@@ -50,6 +56,8 @@ export function ProductDialog({ trigger, defaultBranch, companyId, product, onSa
     event.preventDefault();
     setError(null);
     if (number("max") < number("min")) return setError("El stock máximo debe ser mayor o igual al mínimo");
+    if (!validDailySales(Number(values.dailySales))) return setError("Las salidas deben ser un número entero mayor o igual a cero");
+    if (!validDailySales(Number(values.leadTimeDays))) return setError("La entrega debe ser un número entero de días mayor o igual a cero");
     const details = {
       sku: values.sku.trim(),
       name: values.name.trim(),
@@ -58,6 +66,9 @@ export function ProductDialog({ trigger, defaultBranch, companyId, product, onSa
       max: number("max"),
       price: number("price"),
       unit: values.unit,
+      supplier: values.supplier.trim(),
+      dailySales: number("dailySales"),
+      leadTimeDays: number("leadTimeDays"),
     };
     setSaving(true);
     try {
@@ -69,8 +80,6 @@ export function ProductDialog({ trigger, defaultBranch, companyId, product, onSa
           branch: defaultBranch,
           stock: 0,
           cost: 0,
-          dailySales: 0,
-          leadTimeDays: 3,
           online: false,
         });
       }
@@ -99,8 +108,8 @@ export function ProductDialog({ trigger, defaultBranch, companyId, product, onSa
                 id={`product-${key}`}
                 type={type}
                 min={type === "number" ? 0 : undefined}
-                step={type === "number" ? "any" : undefined}
-                required
+                step={key === "dailySales" || key === "leadTimeDays" ? "1" : type === "number" ? "any" : undefined}
+                required={key !== "supplier"}
                 value={values[key]}
                 onChange={(event) => setValues({ ...values, [key]: event.target.value })}
               />

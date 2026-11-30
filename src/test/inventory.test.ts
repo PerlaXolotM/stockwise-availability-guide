@@ -30,8 +30,20 @@ describe("inventario", () => {
   });
 });
 
-import { dailyOutflow } from "../lib/inventory";
+import { dailyOutflow, wholeOutflow, validDailySales } from "../lib/inventory";
 describe("plan de compras", () => {
+  it("muestra salidas enteras sin perder la precisión del promedio usado para comprar", () => {
+    expect(wholeOutflow(1.5)).toBe(2);
+    expect(wholeOutflow(0)).toBe(0);
+    expect(wholeOutflow(3)).toBe(3);
+  });
+  it("solo acepta enteros no negativos en la estimación de salidas", () => {
+    expect(validDailySales(2)).toBe(true);
+    expect(validDailySales(0)).toBe(true);
+    expect(validDailySales(1.5)).toBe(false);
+    expect(validDailySales(-1)).toBe(false);
+    expect(validDailySales(NaN)).toBe(false);
+  });
   const now = Date.parse("2026-01-31T00:00:00Z");
   it("promedia ventas y salidas de los últimos 30 días", () => {
     const ms = [

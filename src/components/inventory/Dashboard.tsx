@@ -45,7 +45,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { coverageDays, dailyOutflow, money, movementKind, type Movement, type MovementKind, type Company, type Product } from "@/lib/inventory";
+import { coverageDays, dailyOutflow, wholeOutflow, money, movementKind, type Movement, type MovementKind, type Company, type Product } from "@/lib/inventory";
 import { deleteProduct, registerMovement } from "@/lib/inventory-db";
 import { MovementDialog } from "./MovementDialog";
 import { ProductDialog } from "./ProductDialog";
@@ -58,8 +58,8 @@ const navigation = [
   { id: "inventario" as const, label: "Inventario", icon: Package },
   { id: "movimientos" as const, label: "Movimientos", icon: ArrowLeftRight },
   { id: "ventas" as const, label: "Ventas", icon: ShoppingCart },
-  { id: "compras" as const, label: "Plan de compras", icon: Truck },
   { id: "reportes" as const, label: "Reportes", icon: FileText },
+  { id: "compras" as const, label: "Plan de compras", icon: Truck },
 ];
 
 const sectionCopy: Record<Section, { title: string; description: string }> = {
@@ -381,7 +381,7 @@ export function Dashboard({ profile, companies, onSwitchCompany, onAddCompany, d
         <div className="mx-auto w-full max-w-[1500px] space-y-6 p-4 sm:p-6 lg:p-8">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div><h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{copy.title}</h1><p className="mt-1 text-sm text-muted-foreground">{copy.description}</p></div>
-            {section === "inicio" && lowStock.length > 0 && <Badge className="bg-warning/20 px-3 py-1.5 text-warning-foreground hover:bg-warning/20"><AlertTriangle className="mr-1 size-3.5" />{lowStock.length} productos requieren atención</Badge>}
+            {section === "inicio" && lowStock.length > 0 && <Button variant="ghost" className="h-auto whitespace-normal bg-warning/20 px-3 py-1.5 text-warning-foreground hover:bg-warning/30" onClick={() => setSection("reportes")}><AlertTriangle className="size-3.5" />{lowStock.length} {lowStock.length === 1 ? "producto requiere" : "productos requieren"} atención · Ver reportes</Button>}
           </div>
 
           {section === "inicio" && <>
@@ -430,23 +430,29 @@ export function Dashboard({ profile, companies, onSwitchCompany, onAddCompany, d
             }).sort((a, b) => a.orderIn - b.orderIn);
             const toBuy = plan.filter((x) => x.qty > 0);
             return <>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Kpi icon={ShoppingCart} label="Productos por comprar" value={String(toBuy.length)} hint="Llegaron a su punto de reorden" tone="warning" />
-                <Kpi icon={Boxes} label="Unidades sugeridas" value={toBuy.reduce((s, x) => s + x.qty, 0).toLocaleString("es-MX")} hint="Para volver al máximo" />
                 <Kpi icon={CircleDollarSign} label="Inversión estimada" value={money(toBuy.reduce((s, x) => s + x.qty * x.p.cost, 0))} hint="Con el costo registrado" tone="info" />
               </div>
               <Card><CardContent className="overflow-x-auto p-0"><Table>
-                <TableHeader><TableRow><TableHead>Producto</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Salidas/día</TableHead><TableHead className="text-right">Entrega</TableHead><TableHead className="text-right">Alcanza para</TableHead><TableHead className="text-right">Punto de reorden</TableHead><TableHead>Pedir</TableHead><TableHead className="text-right">Cantidad sugerida</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Producto</TableHead><TableHead>Proveedor</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Salidas/día</TableHead><TableHead className="text-right">Entrega</TableHead><TableHead className="text-right">Alcanza para</TableHead><TableHead className="text-right">Punto de reorden</TableHead><TableHead>Pedir</TableHead><TableHead><span className="sr-only">Acciones</span></TableHead></TableRow></TableHeader>
                 <TableBody>{plan.map(({ p, rate, reorder, qty, days, orderIn }) => <TableRow key={p.id}>
                   <TableCell className="min-w-44"><p className="font-medium">{p.name}</p><p className="text-xs text-muted-foreground">{p.sku}</p></TableCell>
+                  <TableCell className="min-w-36">{p.supplier || "Sin proveedor"}</TableCell>
                   <TableCell className="text-right">{p.stock} {p.unit ?? "piezas"}</TableCell>
-                  <TableCell className="text-right">{rate.toFixed(1)}</TableCell>
+                  <TableCell className="text-right">{wholeOutflow(rate)}</TableCell>
                   <TableCell className="text-right whitespace-nowrap">{p.leadTimeDays} días</TableCell>
                   <TableCell className="text-right whitespace-nowrap">{Number.isFinite(days) ? `${days} días` : "Sin salidas"}</TableCell>
                   <TableCell className="text-right">{reorder}</TableCell>
                   <TableCell>{qty > 0 ? <Badge className={statusClass.agotado}>Comprar ya</Badge> : orderIn <= 7 ? <Badge className={statusClass.bajo}>En {orderIn} días</Badge> : <Badge className={statusClass.ok}>{Number.isFinite(orderIn) ? `En ${orderIn} días` : "No urgente"}</Badge>}</TableCell>
-                  <TableCell className="text-right font-semibold">{qty > 0 ? `${qty} ${p.unit ?? "piezas"}` : "—"}</TableCell>
-                </TableRow>)}{plan.length === 0 && <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">Agrega productos para generar el plan.</TableCell></TableRow>}</TableBody>
+                  <TableCell><div className="flex">
+                    <ProductDialog product={p} companyId={profile.id} defaultBranch={defaultBranch} onSaved={onChanged} trigger={<Button variant="ghost" size="icon" aria-label={`Editar ${p.name}`} title="Editar producto"><Pencil /></Button>} />
+                    <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" aria-label={`Eliminar ${p.name}`} title="Eliminar producto" onClick={async () => {
+                      if (!window.confirm(`¿Eliminar "${p.name}" y su historial de movimientos?`)) return;
+                      try { await deleteProduct(p.id); await onChanged(); } catch { window.alert("No se pudo eliminar el producto"); }
+                    }}><Trash2 /></Button>
+                  </div></TableCell>
+                </TableRow>)}{plan.length === 0 && <TableRow><TableCell colSpan={9} className="py-12 text-center text-muted-foreground">Agrega productos para generar el plan.</TableCell></TableRow>}</TableBody>
               </Table></CardContent></Card>
             </>;
           })()}

@@ -19,6 +19,7 @@ export type Database = {
           branches: number
           company: string
           created_at: string
+          id: string
           manufactures: boolean
           online: boolean
           sector: string
@@ -29,6 +30,7 @@ export type Database = {
           branches?: number
           company: string
           created_at?: string
+          id?: string
           manufactures?: boolean
           online?: boolean
           sector: string
@@ -39,6 +41,7 @@ export type Database = {
           branches?: number
           company?: string
           created_at?: string
+          id?: string
           manufactures?: boolean
           online?: boolean
           sector?: string
@@ -89,6 +92,7 @@ export type Database = {
         Row: {
           branch: string
           category: string
+          company_id: string | null
           cost: number
           created_at: string
           daily_sales: number
@@ -102,11 +106,13 @@ export type Database = {
           sku: string
           stage: string | null
           stock: number
+          unit: string
           user_id: string
         }
         Insert: {
           branch?: string
           category?: string
+          company_id?: string | null
           cost?: number
           created_at?: string
           daily_sales?: number
@@ -120,11 +126,13 @@ export type Database = {
           sku: string
           stage?: string | null
           stock?: number
+          unit?: string
           user_id?: string
         }
         Update: {
           branch?: string
           category?: string
+          company_id?: string | null
           cost?: number
           created_at?: string
           daily_sales?: number
@@ -138,9 +146,18 @@ export type Database = {
           sku?: string
           stage?: string | null
           stock?: number
+          unit?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "products_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

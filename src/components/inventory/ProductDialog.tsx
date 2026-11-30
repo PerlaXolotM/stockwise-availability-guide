@@ -4,11 +4,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { addProduct, updateProduct } from "@/lib/inventory-db";
-import type { Product } from "@/lib/inventory";
+import { units, type Product, type Unit } from "@/lib/inventory";
 
-type FormValues = { sku: string; name: string; category: string; min: string; max: string; price: string };
+type FormValues = { sku: string; name: string; category: string; min: string; max: string; price: string; unit: Unit };
 
-const blankForm: FormValues = { sku: "", name: "", category: "", min: "5", max: "50", price: "" };
+const blankForm: FormValues = { sku: "", name: "", category: "", min: "5", max: "50", price: "", unit: "piezas" };
 const formFor = (product?: Product): FormValues => product ? {
   sku: product.sku,
   name: product.name,
@@ -16,6 +16,7 @@ const formFor = (product?: Product): FormValues => product ? {
   min: String(product.min),
   max: String(product.max),
   price: String(product.price),
+  unit: product.unit ?? "piezas",
 } : blankForm;
 
 const fields = [
@@ -27,7 +28,8 @@ const fields = [
   ["price", "Precio de venta", "number"],
 ] as const;
 
-export function ProductDialog({ trigger, defaultBranch, product, onSaved }: {
+export function ProductDialog({ trigger, defaultBranch, companyId, product, onSaved }: {
+  companyId: string;
   trigger: ReactNode;
   defaultBranch: string;
   product?: Product;
@@ -55,13 +57,14 @@ export function ProductDialog({ trigger, defaultBranch, product, onSaved }: {
       min: number("min"),
       max: number("max"),
       price: number("price"),
+      unit: values.unit,
     };
     setSaving(true);
     try {
       if (product) {
         await updateProduct(product.id, details);
       } else {
-        await addProduct({
+        await addProduct(companyId, {
           ...details,
           branch: defaultBranch,
           stock: 0,
@@ -103,7 +106,13 @@ export function ProductDialog({ trigger, defaultBranch, product, onSaved }: {
               />
             </div>
           ))}
-          {product && <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground sm:col-span-2">Existencias actuales: <strong className="text-foreground">{product.stock} unidades</strong>. Para cambiarlas, registra una entrada, salida o venta.</p>}
+          <div className="space-y-1.5">
+            <Label htmlFor="product-unit">Unidad</Label>
+            <select id="product-unit" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={values.unit} onChange={(event) => setValues({ ...values, unit: event.target.value as Unit })}>
+              {units.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+            </select>
+          </div>
+          {product && <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground sm:col-span-2">Existencias actuales: <strong className="text-foreground">{product.stock} {product.unit ?? "piezas"}</strong>. Para cambiarlas, registra una entrada, salida o venta.</p>}
           {error && <p role="alert" className="text-sm text-destructive sm:col-span-2">{error}</p>}
           <Button type="submit" className="sm:col-span-2" disabled={saving}>{saving ? "Guardando…" : "Guardar producto"}</Button>
         </form>

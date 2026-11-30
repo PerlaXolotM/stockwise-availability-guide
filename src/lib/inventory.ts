@@ -16,7 +16,11 @@ export interface Product {
   leadTimeDays: number;
   online: boolean;
   stage?: Stage;
+  unit?: Unit;
 }
+
+export const units = ["piezas", "kg", "gr", "litros", "cajas"] as const;
+export type Unit = (typeof units)[number];
 
 export interface Movement {
   id: string;
@@ -42,6 +46,10 @@ export interface Profile {
   branches: number;
   online: boolean;
   manufactures: boolean;
+}
+
+export interface Company extends Profile {
+  id: string;
 }
 
 export interface Modules {

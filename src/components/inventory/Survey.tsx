@@ -16,7 +16,7 @@ function Choice({ active, onClick, children }: { active: boolean; onClick: () =>
   );
 }
 
-export function Survey({ onDone, initial }: { onDone: (p: Profile, demo: boolean) => Promise<void>; initial: Profile | null }) {
+export function Survey({ onDone, initial, onCancel }: { onDone: (p: Profile, demo: boolean) => Promise<void>; initial: Profile | null; onCancel?: () => void }) {
   const [p, setP] = useState<Profile>(initial ?? { company: "", sector: "", size: "pequeña", branches: 1, online: false, manufactures: false });
   const [demo, setDemo] = useState(!initial);
   const [busy, setBusy] = useState(false);
@@ -59,6 +59,7 @@ export function Survey({ onDone, initial }: { onDone: (p: Profile, demo: boolean
           </fieldset>
           {!initial && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={demo} onChange={(e) => setDemo(e.target.checked)} className="size-4 accent-primary" /> Empezar con productos de ejemplo (puedes borrarlos después)</label>}
           <Button type="submit" size="lg" className="w-full" disabled={!ready || busy}>{initial ? "Guardar cambios" : "Crear mi panel"} <ArrowRight /></Button>
+          {onCancel && <Button type="button" variant="ghost" className="w-full" onClick={onCancel}>Cancelar</Button>}
         </form>
       </div>
     </div>

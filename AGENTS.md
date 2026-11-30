@@ -33,3 +33,4 @@ use the editor.
 - Stock changes only through the `register_movement` DB function: keeps stock and movement log atomic and never negative.
 - Business rules (status, reorder point, suggested purchase) live in src/lib/inventory.ts with tests in src/test/inventory.test.ts.
 - Browser reads/writes via the Supabase client with per-user RLS (user_id = auth.uid()); no server functions needed yet.
+- Data is scoped per company (products.company_id; movements via product); a user may own several companies, active one kept in localStorage.

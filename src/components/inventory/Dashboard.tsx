@@ -14,6 +14,7 @@ import {
   PackageMinus,
   PackagePlus,
   Pencil,
+  Trash2,
   Plus,
   Search,
   ShoppingCart,
@@ -41,8 +42,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { money, movementKind, type Movement, type MovementKind, type Product, type Profile } from "@/lib/inventory";
-import { registerMovement } from "@/lib/inventory-db";
+import { money, movementKind, type Movement, type MovementKind, type Company, type Product } from "@/lib/inventory";
+import { deleteProduct, registerMovement } from "@/lib/inventory-db";
 import { MovementDialog } from "./MovementDialog";
 import { ProductDialog } from "./ProductDialog";
 
@@ -85,10 +86,13 @@ const chartConfig = {
 const visualStatus = (p: Product): VisualStatus => (p.stock <= 0 ? "agotado" : p.stock <= p.min ? "bajo" : "ok");
 const formatDate = (date: string) => new Date(date).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
-function InventorySidebar({ section, onChange, profile, onSignOut }: {
+function InventorySidebar({ section, onChange, profile, companies, onSwitchCompany, onAddCompany, onSignOut }: {
+  companies: Company[];
+  onSwitchCompany: (id: string) => void;
+  onAddCompany: () => void;
   section: Section;
   onChange: (section: Section) => void;
-  profile: Profile;
+  profile: Company;
   onSignOut: () => void;
 }) {
   const { setOpenMobile } = useSidebar();
@@ -101,7 +105,14 @@ function InventorySidebar({ section, onChange, profile, onSignOut }: {
           <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><Boxes className="size-5" /></div>
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
             <p className="font-display text-lg font-bold">Stockwise</p>
-            <p className="truncate text-xs text-muted-foreground">{profile.company}</p>
+            <div className="flex items-center gap-1">
+              {companies.length > 1
+                ? <select aria-label="Cambiar empresa" value={profile.id} onChange={(event) => onSwitchCompany(event.target.value)} className="min-w-0 flex-1 truncate rounded-md bg-transparent text-xs text-muted-foreground">
+                    {companies.map((c) => <option key={c.id} value={c.id}>{c.company}</option>)}
+                  </select>
+                : <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{profile.company}</p>}
+              <Button variant="ghost" size="icon" className="size-6 shrink-0" aria-label="Registrar otra empresa" title="Registrar otra empresa" onClick={onAddCompany}><Plus className="size-3.5" /></Button>
+            </div>
           </div>
         </div>
       </SidebarHeader>
@@ -227,7 +238,8 @@ function RecentMovements({ movements, byId, onViewAll }: { movements: Movement[]
   );
 }
 
-function ProductsTable({ products, lastMovement, defaultBranch, onSaved }: {
+function ProductsTable({ products, lastMovement, defaultBranch, companyId, onSaved }: {
+  companyId: string;
   products: Product[];
   lastMovement: Map<string, string>;
   defaultBranch: string;
@@ -237,7 +249,7 @@ function ProductsTable({ products, lastMovement, defaultBranch, onSaved }: {
     <Card>
       <CardContent className="overflow-x-auto p-0">
         <Table>
-          <TableHeader><TableRow><TableHead>Código</TableHead><TableHead>Nombre</TableHead><TableHead>Categoría</TableHead><TableHead className="text-right">Stock</TableHead><TableHead>Estado</TableHead><TableHead>Última actualización</TableHead><TableHead className="w-12"><span className="sr-only">Acciones</span></TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Código</TableHead><TableHead>Nombre</TableHead><TableHead>Categoría</TableHead><TableHead className="text-right">Stock</TableHead><TableHead>Estado</TableHead><TableHead>Última actualización</TableHead><TableHead className="w-24"><span className="sr-only">Acciones</span></TableHead></TableRow></TableHeader>
           <TableBody>
             {products.map((product) => {
               const status = visualStatus(product);
@@ -247,11 +259,17 @@ function ProductsTable({ products, lastMovement, defaultBranch, onSaved }: {
                   <TableCell className="font-mono text-xs text-muted-foreground">{product.sku}</TableCell>
                   <TableCell className="min-w-48 font-medium">{product.name}</TableCell>
                   <TableCell>{product.category}</TableCell>
-                  <TableCell className="text-right font-semibold">{product.stock} <span className="text-xs font-normal text-muted-foreground">uds</span></TableCell>
+                  <TableCell className="text-right font-semibold">{product.stock} <span className="text-xs font-normal text-muted-foreground">{product.unit ?? "piezas"}</span></TableCell>
                   <TableCell><Badge className={statusClass[status]}><span className="mr-1 size-1.5 rounded-full bg-current" />{statusLabel[status]}</Badge></TableCell>
                   <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{updated ? formatDate(updated) : "Sin movimientos"}</TableCell>
                   <TableCell>
-                    <ProductDialog product={product} defaultBranch={defaultBranch} onSaved={onSaved} trigger={<Button variant="ghost" size="icon" aria-label={`Editar ${product.name}`}><Pencil /></Button>} />
+                    <div className="flex">
+                      <ProductDialog product={product} companyId={companyId} defaultBranch={defaultBranch} onSaved={onSaved} trigger={<Button variant="ghost" size="icon" aria-label={`Editar ${product.name}`}><Pencil /></Button>} />
+                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" aria-label={`Eliminar ${product.name}`} onClick={async () => {
+                        if (!window.confirm(`¿Eliminar "${product.name}" y su historial de movimientos?`)) return;
+                        try { await deleteProduct(product.id); await onSaved(); } catch { window.alert("No se pudo eliminar el producto"); }
+                      }}><Trash2 /></Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               );
@@ -285,8 +303,11 @@ function MovementsTable({ movements, byId }: { movements: Movement[]; byId: Map<
   );
 }
 
-export function Dashboard({ profile, data, onChanged, onSignOut }: {
-  profile: Profile;
+export function Dashboard({ profile, companies, onSwitchCompany, onAddCompany, data, onChanged, onSignOut }: {
+  profile: Company;
+  companies: Company[];
+  onSwitchCompany: (id: string) => void;
+  onAddCompany: () => void;
   data: { products: Product[]; movements: Movement[] };
   onChanged: () => Promise<void>;
   onSignOut: () => void;
@@ -334,7 +355,7 @@ export function Dashboard({ profile, data, onChanged, onSignOut }: {
 
   return (
     <SidebarProvider>
-      <InventorySidebar section={section} onChange={setSection} profile={profile} onSignOut={onSignOut} />
+      <InventorySidebar section={section} onChange={setSection} profile={profile} companies={companies} onSwitchCompany={onSwitchCompany} onAddCompany={onAddCompany} onSignOut={onSignOut} />
       <SidebarInset>
         <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
           <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
@@ -347,7 +368,7 @@ export function Dashboard({ profile, data, onChanged, onSignOut }: {
               <SelectTrigger aria-label="Filtrar por categoría" className="h-10 w-full bg-card sm:w-48"><SelectValue placeholder="Categoría" /></SelectTrigger>
               <SelectContent><SelectItem value="todas">Todas las categorías</SelectItem>{categories.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
             </Select>
-            <ProductDialog defaultBranch={defaultBranch} onSaved={onChanged} trigger={<Button className="h-10"><Plus /><span className="hidden sm:inline">Agregar producto</span><span className="sm:hidden">Producto</span></Button>} />
+            <ProductDialog companyId={profile.id} defaultBranch={defaultBranch} onSaved={onChanged} trigger={<Button className="h-10"><Plus /><span className="hidden sm:inline">Agregar producto</span><span className="sm:hidden">Producto</span></Button>} />
           </div>
         </header>
 
@@ -365,7 +386,7 @@ export function Dashboard({ profile, data, onChanged, onSignOut }: {
             </div>
           </>}
 
-          {section === "inventario" && <ProductsTable products={filtered} lastMovement={lastMovement} defaultBranch={defaultBranch} onSaved={onChanged} />}
+          {section === "inventario" && <ProductsTable companyId={profile.id} products={filtered} lastMovement={lastMovement} defaultBranch={defaultBranch} onSaved={onChanged} />}
 
           {section === "movimientos" && <>
             <div className="flex flex-wrap gap-2">
@@ -398,7 +419,7 @@ export function Dashboard({ profile, data, onChanged, onSignOut }: {
               <Card><CardHeader><CardTitle>Estado del inventario</CardTitle><CardDescription>Productos según su disponibilidad</CardDescription></CardHeader><CardContent className="space-y-5">
                 {(["ok", "bajo", "agotado"] as VisualStatus[]).map((status) => {
                   const count = products.filter((product) => visualStatus(product) === status).length;
-                  return <div key={status} className="space-y-2"><div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><span className={`size-2 rounded-full ${status === "ok" ? "bg-success" : status === "bajo" ? "bg-warning" : "bg-destructive"}`} />{statusLabel[status]}</span><span className="font-semibold">{count}</span></div><Progress value={(count / Math.max(products.length, 1)) * 100} /></div>;
+                  return <div key={status} className="space-y-2"><div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><span className={`size-2 rounded-full ${status === "ok" ? "bg-success" : status === "bajo" ? "bg-warning" : "bg-destructive"}`} />{statusLabel[status]}</span><span className="font-semibold">{count}</span></div><Progress className={status === "ok" ? "bg-success/20 [&>div]:bg-success" : status === "bajo" ? "bg-warning/25 [&>div]:bg-warning" : "bg-destructive/15 [&>div]:bg-destructive"} value={(count / Math.max(products.length, 1)) * 100} /></div>;
                 })}
               </CardContent></Card>
             </div>

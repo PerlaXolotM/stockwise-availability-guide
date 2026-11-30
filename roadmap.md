@@ -9,4 +9,5 @@
 - [x] Verificar cálculos y formulario con 12 pruebas; modo oscuro en computadora y celular sin iniciar sesión
 - [x] Costo editable vinculado a la inversión estimada del Plan de compras
 - [x] Selector de unidad en movimientos; 14 pruebas pasan y compilación correcta
+- [x] Al contraer la barra lateral solo quedan los iconos, centrados y sin recortes
 - [ ] Verificar guardado con sesión real: no se autorizó crear una cuenta de prueba

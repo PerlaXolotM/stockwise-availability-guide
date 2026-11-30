@@ -106,6 +106,7 @@ export type Database = {
           sku: string
           stage: string | null
           stock: number
+          supplier: string
           unit: string
           user_id: string
         }
@@ -126,6 +127,7 @@ export type Database = {
           sku: string
           stage?: string | null
           stock?: number
+          supplier?: string
           unit?: string
           user_id?: string
         }
@@ -146,6 +148,7 @@ export type Database = {
           sku?: string
           stage?: string | null
           stock?: number
+          supplier?: string
           unit?: string
           user_id?: string
         }

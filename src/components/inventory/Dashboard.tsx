@@ -105,9 +105,9 @@ function InventorySidebar({ section, onChange, profile, companies, onSwitchCompa
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="p-4">
-        <div className="flex items-center gap-3">
-          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><Boxes className="size-5" /></div>
+      <SidebarHeader className="p-4 group-data-[collapsible=icon]:p-2">
+        <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:rounded-lg"><Boxes className="size-5 group-data-[collapsible=icon]:size-4" /></div>
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
             <p className="font-display text-lg font-bold">Stockwise</p>
             <div className="flex items-center gap-1">
@@ -128,11 +128,10 @@ function InventorySidebar({ section, onChange, profile, companies, onSwitchCompa
               {navigation.map(({ id, label, icon: Icon }) => (
                 <SidebarMenuItem key={id}>
                   <SidebarMenuButton
-                    size="lg"
                     isActive={section === id}
                     tooltip={label}
                     onClick={() => choose(id)}
-                    className="rounded-xl px-3 data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:shadow-soft"
+                    className="h-12 rounded-xl px-3 data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:shadow-soft"
                   >
                     <Icon /><span>{label}</span>
                   </SidebarMenuButton>
@@ -142,7 +141,7 @@ function InventorySidebar({ section, onChange, profile, companies, onSwitchCompa
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="p-3">
+      <SidebarFooter className="p-3 group-data-[collapsible=icon]:p-2">
         <div className="mb-2 rounded-xl bg-accent p-3 group-data-[collapsible=icon]:hidden">
           <p className="text-xs font-medium text-accent-foreground">Inventario al día</p>
           <p className="mt-1 text-xs text-muted-foreground">Tus cambios se guardan automáticamente.</p>

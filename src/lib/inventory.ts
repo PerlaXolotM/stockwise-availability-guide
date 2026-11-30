@@ -111,3 +111,10 @@ export const stageLabel: Record<Stage, string> = {
 
 export const money = (n: number) =>
   n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
+
+/** Average daily outflow (sales + other exits) over the last `days` days; falls back to the product's estimate when there is no history. */
+export function dailyOutflow(p: Pick<Product, "id" | "dailySales">, movements: Pick<Movement, "productId" | "type" | "qty" | "date">[], days = 30, now = Date.now()): number {
+  const since = now - days * 86400000;
+  const out = movements.filter((m) => m.productId === p.id && m.type === "salida" && new Date(m.date).getTime() >= since).reduce((s, m) => s + m.qty, 0);
+  return out > 0 ? out / days : p.dailySales;
+}

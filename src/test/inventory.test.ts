@@ -29,3 +29,20 @@ describe("inventario", () => {
     expect(m.manufacturing).toBe(false);
   });
 });
+
+import { dailyOutflow } from "../lib/inventory";
+describe("plan de compras", () => {
+  const now = Date.parse("2026-01-31T00:00:00Z");
+  it("promedia ventas y salidas de los últimos 30 días", () => {
+    const ms = [
+      { productId: "1", type: "salida" as const, qty: 30, date: "2026-01-20T00:00:00Z" },
+      { productId: "1", type: "salida" as const, qty: 30, date: "2026-01-25T00:00:00Z" },
+      { productId: "1", type: "entrada" as const, qty: 500, date: "2026-01-25T00:00:00Z" },
+      { productId: "1", type: "salida" as const, qty: 999, date: "2025-11-01T00:00:00Z" },
+    ];
+    expect(dailyOutflow(base, ms, 30, now)).toBe(2);
+  });
+  it("usa la estimación del producto si no hay historial", () => {
+    expect(dailyOutflow(base, [], 30, now)).toBe(5);
+  });
+});

@@ -18,7 +18,10 @@ import {
   Plus,
   Search,
   ShoppingCart,
+  Truck,
 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { ExcelImport } from "./ExcelImport";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,12 +45,12 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { money, movementKind, type Movement, type MovementKind, type Company, type Product } from "@/lib/inventory";
+import { coverageDays, dailyOutflow, money, movementKind, type Movement, type MovementKind, type Company, type Product } from "@/lib/inventory";
 import { deleteProduct, registerMovement } from "@/lib/inventory-db";
 import { MovementDialog } from "./MovementDialog";
 import { ProductDialog } from "./ProductDialog";
 
-type Section = "inicio" | "inventario" | "movimientos" | "ventas" | "reportes";
+type Section = "inicio" | "inventario" | "movimientos" | "ventas" | "compras" | "reportes";
 type VisualStatus = "agotado" | "bajo" | "ok";
 
 const navigation = [
@@ -55,6 +58,7 @@ const navigation = [
   { id: "inventario" as const, label: "Inventario", icon: Package },
   { id: "movimientos" as const, label: "Movimientos", icon: ArrowLeftRight },
   { id: "ventas" as const, label: "Ventas", icon: ShoppingCart },
+  { id: "compras" as const, label: "Plan de compras", icon: Truck },
   { id: "reportes" as const, label: "Reportes", icon: FileText },
 ];
 
@@ -63,6 +67,7 @@ const sectionCopy: Record<Section, { title: string; description: string }> = {
   inventario: { title: "Productos", description: "Consulta existencias y mantén actualizado tu catálogo." },
   movimientos: { title: "Movimientos", description: "Registra entradas, salidas y ventas en un solo historial." },
   ventas: { title: "Ventas", description: "Revisa los productos vendidos y el importe registrado." },
+  compras: { title: "Plan de compras", description: "Qué comprar y cuándo, según tu stock, las ventas y salidas de los últimos 30 días y el tiempo de entrega del proveedor." },
   reportes: { title: "Reportes", description: "Detecta tendencias y el estado general de tus existencias." },
 };
 
@@ -368,6 +373,7 @@ export function Dashboard({ profile, companies, onSwitchCompany, onAddCompany, d
               <SelectTrigger aria-label="Filtrar por categoría" className="h-10 w-full bg-card sm:w-48"><SelectValue placeholder="Categoría" /></SelectTrigger>
               <SelectContent><SelectItem value="todas">Todas las categorías</SelectItem>{categories.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}</SelectContent>
             </Select>
+            <ExcelImport companyId={profile.id} defaultBranch={defaultBranch} existingSkus={new Set(products.map((p) => p.sku))} onSaved={onChanged} />
             <ProductDialog companyId={profile.id} defaultBranch={defaultBranch} onSaved={onChanged} trigger={<Button className="h-10"><Plus /><span className="hidden sm:inline">Agregar producto</span><span className="sm:hidden">Producto</span></Button>} />
           </div>
         </header>
@@ -413,13 +419,50 @@ export function Dashboard({ profile, companies, onSwitchCompany, onAddCompany, d
             </Table></CardContent></Card>
           </>}
 
+          {section === "compras" && (() => {
+            const plan = products.map((p) => {
+              const rate = dailyOutflow(p, movements);
+              const reorder = Math.ceil(p.min + rate * p.leadTimeDays);
+              const qty = p.stock <= reorder ? Math.max(0, p.max - p.stock) : 0;
+              const days = coverageDays({ stock: p.stock, dailySales: rate });
+              const orderIn = Number.isFinite(days) ? Math.max(0, days - p.leadTimeDays) : Infinity;
+              return { p, rate, reorder, qty, days, orderIn };
+            }).sort((a, b) => a.orderIn - b.orderIn);
+            const toBuy = plan.filter((x) => x.qty > 0);
+            return <>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Kpi icon={ShoppingCart} label="Productos por comprar" value={String(toBuy.length)} hint="Llegaron a su punto de reorden" tone="warning" />
+                <Kpi icon={Boxes} label="Unidades sugeridas" value={toBuy.reduce((s, x) => s + x.qty, 0).toLocaleString("es-MX")} hint="Para volver al máximo" />
+                <Kpi icon={CircleDollarSign} label="Inversión estimada" value={money(toBuy.reduce((s, x) => s + x.qty * x.p.cost, 0))} hint="Con el costo registrado" tone="info" />
+              </div>
+              <Card><CardContent className="overflow-x-auto p-0"><Table>
+                <TableHeader><TableRow><TableHead>Producto</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Salidas/día</TableHead><TableHead className="text-right">Entrega</TableHead><TableHead className="text-right">Alcanza para</TableHead><TableHead className="text-right">Punto de reorden</TableHead><TableHead>Pedir</TableHead><TableHead className="text-right">Cantidad sugerida</TableHead></TableRow></TableHeader>
+                <TableBody>{plan.map(({ p, rate, reorder, qty, days, orderIn }) => <TableRow key={p.id}>
+                  <TableCell className="min-w-44"><p className="font-medium">{p.name}</p><p className="text-xs text-muted-foreground">{p.sku}</p></TableCell>
+                  <TableCell className="text-right">{p.stock} {p.unit ?? "piezas"}</TableCell>
+                  <TableCell className="text-right">{rate.toFixed(1)}</TableCell>
+                  <TableCell className="text-right whitespace-nowrap">{p.leadTimeDays} días</TableCell>
+                  <TableCell className="text-right whitespace-nowrap">{Number.isFinite(days) ? `${days} días` : "Sin salidas"}</TableCell>
+                  <TableCell className="text-right">{reorder}</TableCell>
+                  <TableCell>{qty > 0 ? <Badge className={statusClass.agotado}>Comprar ya</Badge> : orderIn <= 7 ? <Badge className={statusClass.bajo}>En {orderIn} días</Badge> : <Badge className={statusClass.ok}>{Number.isFinite(orderIn) ? `En ${orderIn} días` : "No urgente"}</Badge>}</TableCell>
+                  <TableCell className="text-right font-semibold">{qty > 0 ? `${qty} ${p.unit ?? "piezas"}` : "—"}</TableCell>
+                </TableRow>)}{plan.length === 0 && <TableRow><TableCell colSpan={8} className="py-12 text-center text-muted-foreground">Agrega productos para generar el plan.</TableCell></TableRow>}</TableBody>
+              </Table></CardContent></Card>
+            </>;
+          })()}
+
           {section === "reportes" && <div className="space-y-4">
             <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
               <Card><CardHeader><CardTitle>Entradas y salidas</CardTitle><CardDescription>Actividad de los últimos 14 días</CardDescription></CardHeader><CardContent><MovementChart movements={movements} days={14} /></CardContent></Card>
               <Card><CardHeader><CardTitle>Estado del inventario</CardTitle><CardDescription>Productos según su disponibilidad</CardDescription></CardHeader><CardContent className="space-y-5">
                 {(["ok", "bajo", "agotado"] as VisualStatus[]).map((status) => {
                   const count = products.filter((product) => visualStatus(product) === status).length;
-                  return <div key={status} className="space-y-2"><div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><span className={`size-2 rounded-full ${status === "ok" ? "bg-success" : status === "bajo" ? "bg-warning" : "bg-destructive"}`} />{statusLabel[status]}</span><span className="font-semibold">{count}</span></div><Progress className={status === "ok" ? "bg-success/20 [&>div]:bg-success" : status === "bajo" ? "bg-warning/25 [&>div]:bg-warning" : "bg-destructive/15 [&>div]:bg-destructive"} value={(count / Math.max(products.length, 1)) * 100} /></div>;
+                  const list = products.filter((product) => visualStatus(product) === status);
+                  return <Dialog key={status}><DialogTrigger asChild><button type="button" className="block w-full space-y-2 rounded-lg p-1 text-left hover:bg-muted/60" aria-label={`Ver productos: ${statusLabel[status]}`}><div className="flex items-center justify-between text-sm"><span className="flex items-center gap-2"><span className={`size-2 rounded-full ${status === "ok" ? "bg-success" : status === "bajo" ? "bg-warning" : "bg-destructive"}`} />{statusLabel[status]}</span><span className="font-semibold">{count}</span></div><Progress className={status === "ok" ? "bg-success/20 [&>div]:bg-success" : status === "bajo" ? "bg-warning/25 [&>div]:bg-warning" : "bg-destructive/15 [&>div]:bg-destructive"} value={(count / Math.max(products.length, 1)) * 100} /></button></DialogTrigger>
+                    <DialogContent className="max-w-lg"><DialogHeader><DialogTitle className="flex items-center gap-2"><Badge className={statusClass[status]}>{statusLabel[status]}</Badge>{count} productos</DialogTitle><DialogDescription>Productos con estado “{statusLabel[status]}”.</DialogDescription></DialogHeader>
+                      <ul className="max-h-80 divide-y overflow-auto">{list.map((p) => <li key={p.id} className="flex justify-between gap-3 py-2 text-sm"><span className="min-w-0"><span className="block truncate font-medium">{p.name}</span><span className="text-xs text-muted-foreground">{p.sku} · {p.category}</span></span><span className="shrink-0 text-right">{p.stock} {p.unit ?? "piezas"}<span className="block text-xs text-muted-foreground">mín. {p.min}</span></span></li>)}
+                      {list.length === 0 && <li className="py-6 text-center text-sm text-muted-foreground">No hay productos en este estado.</li>}</ul>
+                    </DialogContent></Dialog>;
                 })}
               </CardContent></Card>
             </div>

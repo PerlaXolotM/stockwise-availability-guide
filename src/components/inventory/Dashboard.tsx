@@ -66,7 +66,7 @@ const sectionCopy: Record<Section, { title: string; description: string }> = {
   inventario: { title: "Productos", description: "Consulta existencias y mantén actualizado tu catálogo." },
   movimientos: { title: "Movimientos", description: "Registra entradas, salidas y ventas en un solo historial." },
   ventas: { title: "Ventas", description: "Revisa los productos vendidos y el importe registrado." },
-  compras: { title: "Plan de compras", description: "Qué comprar y cuándo, según tu stock, las ventas y salidas de los últimos 30 días y el tiempo de entrega del proveedor." },
+  compras: { title: "Plan de compras", description: "Qué comprar y cuándo, según tu stock," },
   reportes: { title: "Reportes", description: "Detecta tendencias y el estado general de tus existencias." },
 };
 
@@ -436,7 +436,7 @@ export function Dashboard({ profile, companies, onSwitchCompany, onAddCompany, d
                 <TableBody>{plan.map(({ p, rate, reorder, qty, days, orderIn }) => <TableRow key={p.id}>
                   <TableCell className="min-w-44"><p className="font-medium">{p.name}</p><p className="text-xs text-muted-foreground">{p.sku}</p></TableCell>
                   <TableCell className="min-w-36">{p.supplier || "Sin proveedor"}</TableCell>
-                  <TableCell className="whitespace-nowrap text-right">{money(p.cost)}<span className="block text-xs text-muted-foreground">/ {p.unit ?? "piezas"}</span></TableCell>
+                  <TableCell className="whitespace-nowrap text-right">{money(p.cost)}<span className="block text-xs text-muted-foreground">{"\n"}</span></TableCell>
                   <TableCell className="text-right">{p.stock} {p.unit ?? "piezas"}</TableCell>
                   <TableCell className="text-right">{wholeOutflow(rate)}</TableCell>
                   <TableCell className="text-right whitespace-nowrap">{p.leadTimeDays} días</TableCell>

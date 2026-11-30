@@ -16,12 +16,12 @@ const cols: Record<string, string[]> = {
 
 function parse(grid: unknown[][], branch: string): { rows: Row[]; errors: string[] } {
   const head = (grid[0] ?? []).map((h) => norm(String(h ?? "")));
-  const idx = (k: string) => head.findIndex((h) => cols[k].includes(h));
-  const at = Object.fromEntries(Object.keys(cols).map((k) => [k, idx(k)]));
-  if (at.sku < 0 || at.name < 0) return { rows: [], errors: ["La hoja necesita las columnas “Código” y “Nombre”."] };
+  const idx = (k: string) => head.findIndex((h) => (cols[k] ?? []).includes(h));
+  const at = (k: string) => idx(k);
+  if (at("sku") < 0 || at("name") < 0) return { rows: [], errors: ["La hoja necesita las columnas “Código” y “Nombre”."] };
   const rows: Row[] = [], errors: string[] = [];
   grid.slice(1).forEach((r, i) => {
-    const get = (k: string) => (at[k] >= 0 ? r[at[k]] : undefined);
+    const get = (k: string) => { const j = at(k); return j >= 0 ? r[j] : undefined; };
     const num = (k: string, d: number) => { const n = Number(get(k)); return get(k) === undefined || get(k) === "" || Number.isNaN(n) ? d : n; };
     const sku = String(get("sku") ?? "").trim(), name = String(get("name") ?? "").trim();
     if (!sku && !name) return;
@@ -45,7 +45,7 @@ export function ExcelImport({ companyId, defaultBranch, existingSkus, onSaved }:
     if (!file) return;
     if (file.size > 5_000_000) { setMsg("El archivo es demasiado grande (máx. 5 MB)."); return; }
     const wb = XLSX.read(await file.arrayBuffer());
-    const grid = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", raw: true });
+    const grid = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[wb.SheetNames[0] ?? ""]!, { header: 1, defval: "", raw: true });
     setResult(parse(grid, defaultBranch));
   };
   const fresh = result?.rows.filter((r) => !existingSkus.has(r.sku)) ?? [];

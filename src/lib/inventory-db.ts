@@ -66,10 +66,10 @@ export async function addProduct(companyId: string, p: Omit<Product, "id">) {
 }
 
 /** Edits catalog details only; stock always changes through register_movement. */
-export async function updateProduct(id: string, p: Pick<Product, "sku" | "name" | "category" | "min" | "max" | "price" | "unit" | "supplier" | "dailySales" | "leadTimeDays">) {
+export async function updateProduct(id: string, p: Pick<Product, "sku" | "name" | "category" | "min" | "max" | "cost" | "price" | "unit" | "supplier" | "dailySales" | "leadTimeDays">) {
   const { error } = await supabase.from("products").update({
     sku: p.sku, name: p.name, category: p.category, min: p.min, max: p.max, price: p.price, unit: p.unit ?? "piezas",
-    supplier: p.supplier ?? "", daily_sales: p.dailySales, lead_time_days: p.leadTimeDays,
+    supplier: p.supplier ?? "", daily_sales: p.dailySales, lead_time_days: p.leadTimeDays, cost: p.cost,
   }).eq("id", id);
   if (error) throw new Error(error.message);
 }

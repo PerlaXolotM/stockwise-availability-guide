@@ -45,7 +45,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { coverageDays, dailyOutflow, wholeOutflow, money, movementKind, type Movement, type MovementKind, type Company, type Product } from "@/lib/inventory";
+import { coverageDays, dailyOutflow, estimatedInvestment, wholeOutflow, money, movementKind, type Movement, type MovementKind, type Company, type Product } from "@/lib/inventory";
 import { deleteProduct, registerMovement } from "@/lib/inventory-db";
 import { MovementDialog } from "./MovementDialog";
 import { ProductDialog } from "./ProductDialog";
@@ -432,13 +432,14 @@ export function Dashboard({ profile, companies, onSwitchCompany, onAddCompany, d
             return <>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Kpi icon={ShoppingCart} label="Productos por comprar" value={String(toBuy.length)} hint="Llegaron a su punto de reorden" tone="warning" />
-                <Kpi icon={CircleDollarSign} label="Inversión estimada" value={money(toBuy.reduce((s, x) => s + x.qty * x.p.cost, 0))} hint="Con el costo registrado" tone="info" />
+                <Kpi icon={CircleDollarSign} label="Inversión estimada" value={money(estimatedInvestment(toBuy.map((x) => ({ qty: x.qty, cost: x.p.cost }))))} hint="Con el costo registrado" tone="info" />
               </div>
               <Card><CardContent className="overflow-x-auto p-0"><Table>
-                <TableHeader><TableRow><TableHead>Producto</TableHead><TableHead>Proveedor</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Salidas/día</TableHead><TableHead className="text-right">Entrega</TableHead><TableHead className="text-right">Alcanza para</TableHead><TableHead className="text-right">Punto de reorden</TableHead><TableHead>Pedir</TableHead><TableHead><span className="sr-only">Acciones</span></TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Producto</TableHead><TableHead>Proveedor</TableHead><TableHead className="text-right">Costo</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Salidas/día</TableHead><TableHead className="text-right">Entrega</TableHead><TableHead className="text-right">Alcanza para</TableHead><TableHead className="text-right">Punto de reorden</TableHead><TableHead>Pedir</TableHead><TableHead><span className="sr-only">Acciones</span></TableHead></TableRow></TableHeader>
                 <TableBody>{plan.map(({ p, rate, reorder, qty, days, orderIn }) => <TableRow key={p.id}>
                   <TableCell className="min-w-44"><p className="font-medium">{p.name}</p><p className="text-xs text-muted-foreground">{p.sku}</p></TableCell>
                   <TableCell className="min-w-36">{p.supplier || "Sin proveedor"}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right">{money(p.cost)}<span className="block text-xs text-muted-foreground">/ {p.unit ?? "piezas"}</span></TableCell>
                   <TableCell className="text-right">{p.stock} {p.unit ?? "piezas"}</TableCell>
                   <TableCell className="text-right">{wholeOutflow(rate)}</TableCell>
                   <TableCell className="text-right whitespace-nowrap">{p.leadTimeDays} días</TableCell>
@@ -452,7 +453,7 @@ export function Dashboard({ profile, companies, onSwitchCompany, onAddCompany, d
                       try { await deleteProduct(p.id); await onChanged(); } catch { window.alert("No se pudo eliminar el producto"); }
                     }}><Trash2 /></Button>
                   </div></TableCell>
-                </TableRow>)}{plan.length === 0 && <TableRow><TableCell colSpan={9} className="py-12 text-center text-muted-foreground">Agrega productos para generar el plan.</TableCell></TableRow>}</TableBody>
+                </TableRow>)}{plan.length === 0 && <TableRow><TableCell colSpan={10} className="py-12 text-center text-muted-foreground">Agrega productos para generar el plan.</TableCell></TableRow>}</TableBody>
               </Table></CardContent></Card>
             </>;
           })()}

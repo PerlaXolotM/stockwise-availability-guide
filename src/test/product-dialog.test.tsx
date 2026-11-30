@@ -15,11 +15,12 @@ describe("edición desde el plan de compras", () => {
     render(<ProductDialog product={product} companyId="c1" defaultBranch="Principal" onSaved={onSaved} trigger={<button>Editar</button>} />);
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
     fireEvent.change(screen.getByLabelText("Proveedor"), { target: { value: "Distribuidora del Centro" } });
+    fireEvent.change(screen.getByLabelText("Costo"), { target: { value: "35.5" } });
     fireEvent.change(screen.getByLabelText("Salidas/día estimadas"), { target: { value: "4" } });
     fireEvent.change(screen.getByLabelText("Entrega del proveedor (días)"), { target: { value: "7" } });
     fireEvent.submit(screen.getByRole("button", { name: "Guardar producto" }).closest("form") as HTMLFormElement);
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
-    expect(updateProduct).toHaveBeenCalledWith("p1", expect.objectContaining({ supplier: "Distribuidora del Centro", dailySales: 4, leadTimeDays: 7 }));
+    expect(updateProduct).toHaveBeenCalledWith("p1", expect.objectContaining({ supplier: "Distribuidora del Centro", dailySales: 4, leadTimeDays: 7, cost: 35.5 }));
     const details = updateProduct.mock.calls[0]?.[1];
     expect(details).toBeDefined();
     expect(details).not.toHaveProperty("stock");

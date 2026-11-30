@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { Movement, MovementKind, Product } from "@/lib/inventory";
+import { units, unitLabel, type Unit, type Movement, type MovementKind, type Product } from "@/lib/inventory";
 
 const kinds = [
   { id: "entrada" as const, label: "Entrada", icon: PackagePlus },
@@ -22,6 +22,7 @@ export function MovementDialog({ products, onSave, defaultKind = "entrada", trig
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<MovementKind>(defaultKind);
   const [productId, setProductId] = useState("");
+  const [unit, setUnit] = useState<Unit>("piezas");
   const [quantity, setQuantity] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +36,10 @@ export function MovementDialog({ products, onSave, defaultKind = "entrada", trig
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    const product = products.find((item) => item.id === productId);
+    if (!product) return setError("Elige un producto");
+    if (unit !== (product.unit ?? "piezas")) return setError(`La unidad de este producto es ${unitLabel[product.unit ?? "piezas"]}; selecciona esa unidad para registrar el movimiento.`);
+    setError(null);
     const detail = note.trim();
     const finalNote = kind === "entrada"
       ? detail || "Compra a proveedor"
@@ -49,6 +54,7 @@ export function MovementDialog({ products, onSave, defaultKind = "entrada", trig
     setQuantity("");
     setNote("");
     setProductId("");
+    setUnit("piezas");
   };
 
   return (
@@ -66,11 +72,12 @@ export function MovementDialog({ products, onSave, defaultKind = "entrada", trig
           </div>
           <div className="space-y-2">
             <Label>Producto</Label>
-            <Select value={productId} onValueChange={setProductId}>
+            <Select value={productId} onValueChange={(id) => { setProductId(id); setUnit(products.find((item) => item.id === id)?.unit ?? "piezas"); setError(null); }}>
               <SelectTrigger aria-label="Producto"><SelectValue placeholder="Elige un producto" /></SelectTrigger>
-              <SelectContent>{products.map((product) => <SelectItem key={product.id} value={product.id}>{product.name} · {product.stock} uds</SelectItem>)}</SelectContent>
+              <SelectContent>{products.map((product) => <SelectItem key={product.id} value={product.id}>{product.name} · {product.stock} {unitLabel[product.unit ?? "piezas"]}</SelectItem>)}</SelectContent>
             </Select>
           </div>
+          <div className="space-y-2"><Label htmlFor="movement-unit">Unidad</Label><select id="movement-unit" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={unit} onChange={(event) => { setUnit(event.target.value as Unit); setError(null); }}>{units.map((value) => <option key={value} value={value}>{unitLabel[value]}</option>)}</select></div>
           <div className="space-y-2"><Label htmlFor="movement-quantity">Cantidad</Label><Input id="movement-quantity" type="number" min={1} step={1} required value={quantity} onChange={(event) => setQuantity(event.target.value)} /></div>
           <div className="space-y-2"><Label htmlFor="movement-note">Detalle (opcional)</Label><Input id="movement-note" value={note} onChange={(event) => setNote(event.target.value)} placeholder={kind === "entrada" ? "Proveedor o folio" : kind === "venta" ? "Pedido o folio" : "Motivo de la salida"} /></div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

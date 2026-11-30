@@ -6,15 +6,16 @@ import { Label } from "@/components/ui/label";
 import { addProduct, updateProduct } from "@/lib/inventory-db";
 import { units, validDailySales, type Product, type Unit } from "@/lib/inventory";
 
-type FormValues = { sku: string; name: string; category: string; min: string; max: string; price: string; unit: Unit; supplier: string; dailySales: string; leadTimeDays: string };
+type FormValues = { sku: string; name: string; category: string; min: string; max: string; cost: string; price: string; unit: Unit; supplier: string; dailySales: string; leadTimeDays: string };
 
-const blankForm: FormValues = { sku: "", name: "", category: "", min: "5", max: "50", price: "", unit: "piezas", supplier: "", dailySales: "0", leadTimeDays: "3" };
+const blankForm: FormValues = { sku: "", name: "", category: "", min: "5", max: "50", cost: "0", price: "", unit: "piezas", supplier: "", dailySales: "0", leadTimeDays: "3" };
 const formFor = (product?: Product): FormValues => product ? {
   sku: product.sku,
   name: product.name,
   category: product.category,
   min: String(product.min),
   max: String(product.max),
+  cost: String(product.cost),
   price: String(product.price),
   unit: product.unit ?? "piezas",
   supplier: product.supplier ?? "",
@@ -31,6 +32,7 @@ const fields = [
   ["leadTimeDays", "Entrega del proveedor (días)", "number"],
   ["min", "Stock mínimo", "number"],
   ["max", "Stock máximo", "number"],
+  ["cost", "Costo", "number"],
   ["price", "Precio de venta", "number"],
 ] as const;
 
@@ -45,7 +47,7 @@ export function ProductDialog({ trigger, defaultBranch, companyId, product, onSa
   const [values, setValues] = useState<FormValues>(() => formFor(product));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const number = (key: "min" | "max" | "price" | "dailySales" | "leadTimeDays") => Number(values[key]) || 0;
+  const number = (key: "min" | "max" | "cost" | "price" | "dailySales" | "leadTimeDays") => Number(values[key]) || 0;
 
   const changeOpen = (next: boolean) => {
     setOpen(next);
@@ -55,6 +57,7 @@ export function ProductDialog({ trigger, defaultBranch, companyId, product, onSa
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
+    if (!values.cost.trim() || !Number.isFinite(Number(values.cost)) || Number(values.cost) < 0) return setError("El costo debe ser un número mayor o igual a cero");
     if (number("max") < number("min")) return setError("El stock máximo debe ser mayor o igual al mínimo");
     if (!validDailySales(Number(values.dailySales))) return setError("Las salidas deben ser un número entero mayor o igual a cero");
     if (!validDailySales(Number(values.leadTimeDays))) return setError("La entrega debe ser un número entero de días mayor o igual a cero");
@@ -64,6 +67,7 @@ export function ProductDialog({ trigger, defaultBranch, companyId, product, onSa
       category: values.category.trim(),
       min: number("min"),
       max: number("max"),
+      cost: number("cost"),
       price: number("price"),
       unit: values.unit,
       supplier: values.supplier.trim(),
@@ -79,7 +83,6 @@ export function ProductDialog({ trigger, defaultBranch, companyId, product, onSa
           ...details,
           branch: defaultBranch,
           stock: 0,
-          cost: 0,
           online: false,
         });
       }

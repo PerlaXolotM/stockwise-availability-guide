@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMovement, modulesFor, movementKind, statusOf, suggestedPurchase, type Product } from "../lib/inventory";
+import { applyMovement, estimatedInvestment, modulesFor, movementKind, statusOf, suggestedPurchase, type Product } from "../lib/inventory";
 
 const base: Product = { id: "1", sku: "A", name: "A", category: "c", branch: "b", stock: 50, min: 10, max: 100, cost: 1, price: 2, dailySales: 5, leadTimeDays: 4, online: false };
 
@@ -32,6 +32,12 @@ describe("inventario", () => {
 
 import { dailyOutflow, wholeOutflow, validDailySales } from "../lib/inventory";
 describe("plan de compras", () => {
+  it("vincula la inversión a las cantidades sugeridas y al costo unitario editable", () => {
+    const qty = suggestedPurchase({ ...base, stock: 30 });
+    expect(estimatedInvestment([{ qty, cost: 20 }])).toBe(1400);
+    expect(estimatedInvestment([{ qty, cost: 35.5 }])).toBe(2485);
+    expect(estimatedInvestment([{ qty: 0, cost: 100 }])).toBe(0);
+  });
   it("muestra salidas enteras sin perder la precisión del promedio usado para comprar", () => {
     expect(wholeOutflow(1.5)).toBe(2);
     expect(wholeOutflow(0)).toBe(0);

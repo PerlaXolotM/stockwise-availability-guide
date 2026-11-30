@@ -22,6 +22,11 @@ export interface Product {
 
 export const units = ["piezas", "kg", "gr", "litros", "cajas"] as const;
 export type Unit = (typeof units)[number];
+export const unitLabel: Record<Unit, string> = { piezas: "Pzas", kg: "Kg", gr: "gr", litros: "Litros", cajas: "Cajas" };
+
+export function estimatedInvestment(items: { qty: number; cost: number }[]): number {
+  return items.reduce((sum, item) => sum + item.qty * item.cost, 0);
+}
 
 export interface Movement {
   id: string;

@@ -36,3 +36,4 @@ use the editor.
 - Data is scoped per company (products.company_id; movements via product); a user may own several companies, active one kept in localStorage.
 - Theme state is shared by the root ThemeProvider and applied to the document class, so every screen and portal uses the same persisted preference.
 - Product supplier is a catalog field persisted on products; purchase-plan editing uses the shared ProductDialog to keep catalog writes consistent.
+- Purchase-plan costs use the catalog's persisted unit cost; movement units must match the catalog unit because stock has no unit-conversion model.

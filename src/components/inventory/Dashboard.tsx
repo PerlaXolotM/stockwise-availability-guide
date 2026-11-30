@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
   AlertTriangle,
@@ -157,12 +157,13 @@ function InventorySidebar({ section, onChange, profile, companies, onSwitchCompa
   );
 }
 
-function Kpi({ icon: Icon, label, value, hint, tone = "primary" }: {
+function Kpi({ icon: Icon, label, value, hint, tone = "primary", dialog }: {
   icon: typeof Boxes;
   label: string;
   value: string;
   hint: string;
   tone?: "primary" | "success" | "info" | "warning";
+  dialog?: { title: string; description: string; body: ReactNode };
 }) {
   const tones = {
     primary: "bg-accent text-primary",
@@ -170,7 +171,7 @@ function Kpi({ icon: Icon, label, value, hint, tone = "primary" }: {
     info: "bg-info/10 text-info",
     warning: "bg-warning/20 text-warning-foreground",
   };
-  return (
+  const card = (
     <Card>
       <CardContent className="flex items-center gap-4 p-5">
         <div className={`grid size-11 shrink-0 place-items-center rounded-xl ${tones[tone]}`}><Icon className="size-5" /></div>
@@ -181,6 +182,30 @@ function Kpi({ icon: Icon, label, value, hint, tone = "primary" }: {
         </div>
       </CardContent>
     </Card>
+  );
+  if (!dialog) return card;
+  return (
+    <Dialog>
+      <DialogTrigger asChild><button type="button" className="w-full rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">{card}</button></DialogTrigger>
+      <DialogContent className="max-w-lg">
+        <DialogHeader><DialogTitle>{dialog.title}</DialogTitle><DialogDescription>{dialog.description}</DialogDescription></DialogHeader>
+        {dialog.body}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type KpiRow = { id: string; name: string; sub: string; qty: string; extra?: string };
+
+function KpiList({ rows, empty }: { rows: KpiRow[]; empty: string }) {
+  return (
+    <ul className="max-h-80 divide-y overflow-auto">
+      {rows.map((row) => <li key={row.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+        <span className="min-w-0"><span className="block truncate font-medium">{row.name}</span><span className="text-xs text-muted-foreground">{row.sub}</span></span>
+        <span className="shrink-0 text-right font-semibold">{row.qty}{row.extra && <span className="block text-xs font-normal text-muted-foreground">{row.extra}</span>}</span>
+      </li>)}
+      {rows.length === 0 && <li className="py-6 text-center text-sm text-muted-foreground">{empty}</li>}
+    </ul>
   );
 }
 
@@ -348,11 +373,20 @@ export function Dashboard({ profile, companies, onSwitchCompany, onAddCompany, d
     catch (error) { return error instanceof Error ? error.message : "No se pudo guardar el movimiento"; }
   };
 
+  const unitsByKind = (kind: MovementKind) => {
+    const totals = new Map<string, number>();
+    for (const movement of movements) if (movementKind(movement) === kind) totals.set(movement.productId, (totals.get(movement.productId) ?? 0) + movement.qty);
+    return [...totals.entries()].map(([id, qty]) => ({ product: byId.get(id), qty })).sort((a, b) => b.qty - a.qty);
+  };
+  const stockRows: KpiRow[] = [...products].sort((a, b) => b.stock - a.stock).map((p) => ({ id: p.id, name: p.name, sub: p.sku, qty: `${p.stock} ${p.unit ?? "piezas"}` }));
+  const entryRows: KpiRow[] = unitsByKind("entrada").map(({ product, qty }) => ({ id: product?.id ?? "otro", name: product?.name ?? "Producto", sub: product?.sku ?? "", qty: `${qty} ${product?.unit ?? "piezas"}` }));
+  const saleRows: KpiRow[] = unitsByKind("venta").map(({ product, qty }) => ({ id: product?.id ?? "otro", name: product?.name ?? "Producto", sub: product?.sku ?? "", qty: `${qty} ${product?.unit ?? "piezas"}`, extra: `Precio ${money(product?.price ?? 0)} · ${money(qty * (product?.price ?? 0))}` }));
+
   const copy = sectionCopy[section];
   const summary = <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-    <Kpi icon={Boxes} label="Stock total" value={totalStock.toLocaleString("es-MX")} hint={`${products.length} productos en el catálogo`} />
-    <Kpi icon={CircleDollarSign} label="Ventas" value={money(saleTotal)} hint={`${sales.length} ventas · ${saleUnits} unidades`} tone="success" />
-    <Kpi icon={ArrowDownToLine} label="Entradas" value={entries.toLocaleString("es-MX")} hint="Unidades recibidas" tone="info" />
+    <Kpi icon={Boxes} label="Stock total" value={totalStock.toLocaleString("es-MX")} hint={`${products.length} productos en el catálogo`} dialog={{ title: "Existencias por producto", description: "Cantidad disponible de cada producto.", body: <KpiList rows={stockRows} empty="Aún no hay productos en el catálogo." /> }} />
+    <Kpi icon={CircleDollarSign} label="Ventas" value={money(saleTotal)} hint={`${sales.length} ventas · ${saleUnits} unidades`} tone="success" dialog={{ title: "Ventas por producto", description: "Producto, cantidad vendida y precio.", body: <KpiList rows={saleRows} empty="Aún no hay ventas registradas." /> }} />
+    <Kpi icon={ArrowDownToLine} label="Entradas" value={entries.toLocaleString("es-MX")} hint="Unidades recibidas" tone="info" dialog={{ title: "Entradas por producto", description: "Cantidad recibida de cada producto.", body: <KpiList rows={entryRows} empty="Aún no hay entradas registradas." /> }} />
     <Kpi icon={ArrowUpFromLine} label="Salidas" value={exits.toLocaleString("es-MX")} hint="Unidades, incluidas las ventas" tone="warning" />
   </div>;
 

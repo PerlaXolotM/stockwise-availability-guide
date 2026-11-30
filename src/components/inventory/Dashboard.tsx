@@ -108,7 +108,7 @@ function InventorySidebar({ section, onChange, profile, companies, onSwitchCompa
         <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
           <button type="button" onClick={toggleSidebar} aria-label="Abrir o cerrar el menú" title="Abrir o cerrar el menú" className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl bg-primary text-primary-foreground transition-colors hover:opacity-90 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:rounded-lg"><Boxes className="size-5 group-data-[collapsible=icon]:size-4" /></button>
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <p className="font-display text-lg font-bold">Stockwise</p>
+            <p className="font-display text-lg font-bold">Inventario ♥</p>
             <div className="flex items-center gap-1">
               {companies.length > 1
                 ? <select aria-label="Cambiar empresa" value={profile.id} onChange={(event) => onSwitchCompany(event.target.value)} className="min-w-0 flex-1 truncate rounded-md bg-transparent text-xs text-muted-foreground">
